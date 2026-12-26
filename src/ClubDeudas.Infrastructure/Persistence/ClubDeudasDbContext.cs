@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using ClubDeudas.Application.Common.Interfaces;
 using ClubDeudas.Domain.Entities;
@@ -13,7 +14,8 @@ public class ClubDeudasDbContext : DbContext, IClubDeudasDbContext
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = false
+        WriteIndented = false,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private readonly IRelojSistema? _reloj;

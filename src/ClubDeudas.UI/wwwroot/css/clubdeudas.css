@@ -101,6 +101,10 @@ a {
     padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
+.bottom-nav.bottom-nav-5 {
+    grid-template-columns: repeat(5, 1fr);
+}
+
 .bottom-nav-item {
     display: flex;
     flex-direction: column;

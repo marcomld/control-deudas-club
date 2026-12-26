@@ -7,7 +7,10 @@
             <div class="brand-title">🥤 @_nombreClub</div>
             <div class="brand-subtitle">Control de Deudas y Abonos</div>
         </div>
-        <a href="/consumos/nuevo" class="btn btn-sm" style="background: rgba(255,255,255,0.18); color: #fff;">+ Venta</a>
+        <div class="actions-row" style="gap: 6px;">
+            <a href="/auditoria" class="btn btn-sm" style="background: rgba(255,255,255,0.16); color: #fff;">🔍</a>
+            <a href="/consumos/nuevo" class="btn btn-sm" style="background: rgba(255,255,255,0.22); color: #fff;">+ Venta</a>
+        </div>
     </header>
 
     <aside class="desktop-sidebar">
@@ -33,6 +36,15 @@
                 <span class="nav-icon">💵</span>
                 <span>Registrar Abono</span>
             </NavLink>
+            <div class="divider"></div>
+            <NavLink class="sidebar-link" href="auditoria">
+                <span class="nav-icon">🔍</span>
+                <span>Auditoría</span>
+            </NavLink>
+            <NavLink class="sidebar-link" href="configuracion">
+                <span class="nav-icon">⚙️</span>
+                <span>Configuración</span>
+            </NavLink>
         </nav>
     </aside>
 
@@ -40,7 +52,7 @@
         @Body
     </main>
 
-    <nav class="bottom-nav" aria-label="Navegación principal">
+    <nav class="bottom-nav bottom-nav-5" aria-label="Navegación principal">
         <NavLink class="bottom-nav-item" href="" Match="NavLinkMatch.All">
             <span class="nav-icon">📊</span>
             <span>Inicio</span>
@@ -56,6 +68,10 @@
         <NavLink class="bottom-nav-item" href="abonos/nuevo">
             <span class="nav-icon">💵</span>
             <span>Abono</span>
+        </NavLink>
+        <NavLink class="bottom-nav-item" href="configuracion">
+            <span class="nav-icon">⚙️</span>
+            <span>Ajustes</span>
         </NavLink>
     </nav>
 </div>

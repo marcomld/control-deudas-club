@@ -1,0 +1,254 @@
+@page "/configuracion"
+@inject IConfiguracionService ConfiguracionService
+@inject IRespaldoService RespaldoService
+@inject IExportacionService ExportacionService
+@inject IJSRuntime JS
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Configuración y Respaldos</h1>
+        <p class="page-subtitle">Parámetros del club, exportación de movimientos y copia de seguridad local</p>
+    </div>
+    <a href="/auditoria" class="btn btn-outline btn-sm">🔍 Ver Auditoría</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(_mensaje))
+{
+    <div class="alert alert-success">@_mensaje</div>
+}
+
+<div class="list-stack" style="gap: 16px;">
+    <div class="card">
+        <h2 style="margin: 0 0 12px; font-size: 1.08rem; font-weight: 800;">⚙️ Parámetros del Club</h2>
+        <div class="form-stack">
+            <div class="form-group">
+                <label class="form-label">Nombre del Club *</label>
+                <input type="text" class="form-control" @bind="_nombreClub" maxlength="120" />
+            </div>
+
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label">Días umbral para marcar "En mora" *</label>
+                    <input type="number" class="form-control" min="1" max="365" @bind="_diasUmbralMora" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Símbolo de moneda *</label>
+                    <input type="text" class="form-control" maxlength="5" @bind="_monedaSimbolo" placeholder="$" />
+                </div>
+            </div>
+
+            <div class="actions-row" style="justify-content: flex-end;">
+                <button type="button" class="btn btn-primary" @onclick="GuardarConfiguracionAsync" disabled="@_procesando">
+                    @(_procesando ? "Guardando..." : "Guardar Configuración")
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 style="margin: 0 0 8px; font-size: 1.08rem; font-weight: 800;">📊 Exportación Global de Movimientos</h2>
+        <p class="page-subtitle" style="margin-bottom: 12px;">
+            Descarga todos los consumos y abonos registrados en el club en formato CSV compatible con Excel.
+        </p>
+        <button type="button" class="btn btn-outline" @onclick="ExportarCsvGlobalAsync" disabled="@_procesando">
+            ⬇️ Exportar Movimientos (CSV)
+        </button>
+    </div>
+
+    <div class="card">
+        <h2 style="margin: 0 0 8px; font-size: 1.08rem; font-weight: 800;">💾 Respaldo y Restauración SQLite</h2>
+        <p class="page-subtitle" style="margin-bottom: 14px;">
+            Genera una copia íntegra de la base de datos local (<code>.db</code>) o restaura un respaldo previo verificado.
+        </p>
+
+        <div class="actions-row" style="margin-bottom: 14px;">
+            <button type="button" class="btn btn-primary" @onclick="DescargarRespaldoAsync" disabled="@_procesando">
+                ⬇️ Descargar Respaldo (.db)
+            </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-group">
+            <label class="form-label">Restaurar desde archivo de respaldo (.db)</label>
+            <InputFile OnChange="OnArchivoRespaldoSeleccionado" accept=".db,.sqlite,.sqlite3" class="form-control" />
+            @if (_archivoPendienteNombre is not null)
+            {
+                <div class="alert alert-warning" style="margin-top: 10px; margin-bottom: 0;">
+                    Archivo listo para restaurar: <strong>@_archivoPendienteNombre</strong> (@(_bytesPendientes?.Length ?? 0) bytes).
+                    Esta acción reemplazará los datos actuales (se guardará copia de seguridad automática <code>.bak</code>).
+                    <div class="actions-row" style="margin-top: 10px;">
+                        <button type="button" class="btn btn-danger btn-sm" @onclick="ConfirmarRestauracionAsync" disabled="@_procesando">
+                            Confirmar Restauración
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm" @onclick="CancelarRestauracion" disabled="@_procesando">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const long MaxRespaldoBytes = 50 * 1024 * 1024; // 50 MB
+
+    private string _nombreClub = "Club de Nutrición";
+    private int _diasUmbralMora = 7;
+    private string _monedaSimbolo = "$";
+
+    private bool _procesando;
+    private string? _error;
+    private string? _mensaje;
+
+    private string? _archivoPendienteNombre;
+    private byte[]? _bytesPendientes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfiguracionService.ObtenerAsync();
+        _nombreClub = config.NombreClub;
+        _diasUmbralMora = config.DiasUmbralMora;
+        _monedaSimbolo = config.MonedaSimbolo;
+    }
+
+    private async Task GuardarConfiguracionAsync()
+    {
+        _error = null;
+        _mensaje = null;
+        _procesando = true;
+
+        try
+        {
+            await ConfiguracionService.ActualizarAsync(new ConfiguracionSistemaDto(
+                _nombreClub,
+                _diasUmbralMora,
+                _monedaSimbolo));
+
+            _mensaje = "Configuración guardada correctamente.";
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private async Task ExportarCsvGlobalAsync()
+    {
+        _error = null;
+        _mensaje = null;
+        _procesando = true;
+
+        try
+        {
+            var archivo = await ExportacionService.ExportarMovimientosCsvAsync();
+            await DescargarEnNavegadorAsync(archivo);
+            _mensaje = $"Exportación generada: {archivo.NombreArchivo}";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private async Task DescargarRespaldoAsync()
+    {
+        _error = null;
+        _mensaje = null;
+        _procesando = true;
+
+        try
+        {
+            var archivo = await RespaldoService.ExportarBaseDatosAsync();
+            await DescargarEnNavegadorAsync(archivo);
+            _mensaje = $"Respaldo descargado correctamente: {archivo.NombreArchivo}";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private async Task OnArchivoRespaldoSeleccionado(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _mensaje = null;
+
+        try
+        {
+            var file = e.File;
+            using var ms = new MemoryStream();
+            await file.OpenReadStream(MaxRespaldoBytes).CopyToAsync(ms);
+            _bytesPendientes = ms.ToArray();
+            _archivoPendienteNombre = file.Name;
+        }
+        catch (Exception ex)
+        {
+            _error = $"No se pudo leer el archivo seleccionado: {ex.Message}";
+            CancelarRestauracion();
+        }
+    }
+
+    private async Task ConfirmarRestauracionAsync()
+    {
+        if (_bytesPendientes is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _mensaje = null;
+        _procesando = true;
+
+        try
+        {
+            await RespaldoService.RestaurarBaseDatosAsync(_bytesPendientes);
+            var config = await ConfiguracionService.ObtenerAsync();
+            _nombreClub = config.NombreClub;
+            _diasUmbralMora = config.DiasUmbralMora;
+            _monedaSimbolo = config.MonedaSimbolo;
+
+            _mensaje = "Base de datos restaurada y verificada correctamente.";
+            CancelarRestauracion();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _procesando = false;
+        }
+    }
+
+    private void CancelarRestauracion()
+    {
+        _archivoPendienteNombre = null;
+        _bytesPendientes = null;
+    }
+
+    private async Task DescargarEnNavegadorAsync(ArchivoExportadoDto archivo)
+    {
+        var base64 = Convert.ToBase64String(archivo.Contenido);
+        await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64", archivo.NombreArchivo, archivo.ContentType, base64);
+    }
+}
