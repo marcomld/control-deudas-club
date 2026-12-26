@@ -4,22 +4,20 @@
 
 ## Resumen Actual
 
-- **Hito actual:** Hito 4 — Auditoría, Configuración, Respaldos y Exportación
-- **Estado general:** Hitos 1, 2 y 3 completados y validados (build Release sin advertencias, 21/21 pruebas y validación HTTP de `ClubDeudas.Web`)
+- **Hito actual:** Hito 5 — Empaquetado Android (.NET MAUI APK), Pruebas Finales y Cierre
+- **Estado general:** Hitos 1, 2, 3 y 4 completados y validados (25/25 pruebas en verde, 0 advertencias, rutas Web verificadas HTTP 200)
 - **Última actualización:** 2026-12-26
 
 ---
 
 ## Siguiente Paso Inmediato
 
-1. Crear rama `feature/hito-4-auditoria-respaldos-exportacion` desde `develop`.
-2. Implementar servicios y pantallas del Hito 4:
-   - Pantalla `/configuracion` para editar `NombreClub`, `DiasUmbralMora` y `MonedaSimbolo`.
-   - Exportación de Estado de Cuenta de cliente a **PDF** (QuestPDF) y movimientos a **CSV** (con botón directo desde el detalle del cliente y descarga desde Web/MAUI vía JS interop).
-   - Servicio de respaldo y restauración local de la base de datos SQLite (`IRespaldoService` / `SqliteRespaldoService`) con validación de encabezado SQLite y copia segura (`VACUUM INTO` / respaldo íntegro).
-   - Servicio y pantalla `/auditoria` para consultar `LogAuditoria` con filtros por entidad, acción y fecha.
-3. Agregar pruebas unitarias para exportación PDF/CSV, respaldo/restauración SQLite y consulta de auditoría.
-4. Validar `dotnet build` y `dotnet test`, actualizar documentación y abrir/integrar PR a `develop`.
+1. Crear rama `feature/hito-5-maui-android-despliegue` desde `develop`.
+2. Completar `src/ClubDeudas.Maui` con integración total de `ClubDeudas.UI`, almacenamiento SQLite en `FileSystem.AppDataDirectory`, ícono SVG, splash screen SVG, `MainPage.xaml`, `App.xaml`, `Routes.razor`, `wwwroot/index.html`, `AndroidManifest.xml`, `MainActivity.cs`, `MainApplication.cs` y perfil Release para APK Android.
+3. Verificar la compilación real de `ClubDeudas.Maui` para `net8.0-android` (usando el workload `maui-android` y `/opt/android-sdk`).
+4. Agregar pruebas integrales de aceptación extremo a extremo (E2E) en `tests/ClubDeudas.UnitTests/` cubriendo el ciclo operativo completo del club.
+5. Crear `docs/DESPLIEGUE.md` con guía paso a paso para ejecutar Web y compilar/firmar el APK Android.
+6. Actualizar `docs/ESTADO_PROYECTO.md` como MVP Completado, actualizar `README.md`, cerrar PR del Hito 5 hacia `develop` y abrir PR final de lanzamiento `develop -> main`.
 
 ---
 
@@ -47,10 +45,10 @@
 - [x] Validación funcional en `ClubDeudas.Web`
 
 ### Hito 4: Auditoría, Configuración, Respaldos y Exportación
-- [ ] Pantalla de Configuración (`DiasUmbralMora`, nombre del club, moneda)
-- [ ] Exportación PDF (estado de cuenta) y CSV (movimientos)
-- [ ] Respaldo y restauración local de SQLite
-- [ ] Visor de `LogAuditoria`
+- [x] Pantalla de Configuración (`DiasUmbralMora`, nombre del club, moneda)
+- [x] Exportación PDF (estado de cuenta) y CSV (movimientos)
+- [x] Respaldo y restauración local de SQLite
+- [x] Visor de `LogAuditoria`
 
 ### Hito 5: Empaquetado Android APK y Despliegue
 - [ ] Integración `ClubDeudas.UI` en `ClubDeudas.Maui` con SQLite local
@@ -70,6 +68,8 @@
 - **Abstracción de reloj (`IRelojSistema`):** Permite pruebas unitarias deterministas de días de mora y métricas diarias/mensuales.
 - **Integridad en anulación de consumos:** Un consumo con abonos activos aplicados no puede anularse directamente hasta anular primero sus abonos asociados, evitando dinero huérfano o saldos inconsistentes. Al anular un abono, los saldos de los consumos afectados se recalculan desde `MontoTotal - SUM(AplicacionAbono activas)`.
 - **Interactividad RCL compatible con Web y MAUI:** En `ClubDeudas.Web`, `@rendermode="InteractiveServer"` se aplica a nivel de `Routes` en `App.razor` junto con `.AddAdditionalAssemblies(...)` en `Program.cs`, manteniendo todos los componentes de `ClubDeudas.UI` libres de atributos específicos de ASP.NET Core para su uso directo en .NET MAUI Blazor Hybrid.
+- **Generación PDF 1.4 pura sin dependencias nativas:** `GeneradorPdfEstadoCuenta` produce documentos PDF 1.4 multi-página con `WinAnsiEncoding` (tildes y ñ) sin librerías nativas Skia/C++, garantizando compatibilidad 100% idéntica en Linux, Windows, macOS y Android APK.
+- **Respaldo y restauración segura SQLite:** `SqliteRespaldoService` utiliza la API oficial `SqliteConnection.BackupDatabase` para copias en caliente sin corrupción y valida encabezado SQLite 3, `PRAGMA integrity_check` y presencia de tablas del esquema antes de reemplazar el archivo activo (creando copia `.bak` preventiva).
 
 ---
 
@@ -87,7 +87,11 @@
 - **Validación:** Build Release sin errores ni advertencias; 21/21 pruebas aprobadas.
 
 ### [2026-12-26] — Hito 3: Interfaz de Usuario MVP (Blazor RCL Compartida)
-- **Resumen:** Se construyó la interfaz compartida mobile-first en `ClubDeudas.UI` (layout con barra inferior móvil y menú lateral en escritorio, Dashboard con KPIs y alertas de mora, Directorio de Clientes con búsqueda y chips de filtro, Detalle/Historial cronológico con notas y modal de anulación, formularios de Registro de Consumo con cálculo en vivo y Registro de Abono con vista previa FIFO/Manual) y se conectó a `ClubDeudas.Web`.
-- **Archivos clave:** `src/ClubDeudas.UI/wwwroot/css/clubdeudas.css`, `src/ClubDeudas.UI/Layout/MainLayout.razor`, `src/ClubDeudas.UI/Components/*`, `src/ClubDeudas.UI/Pages/*`, `src/ClubDeudas.Web/Components/App.razor`, `src/ClubDeudas.Web/Components/Routes.razor`, `src/ClubDeudas.Web/Program.cs`.
-- **Validación:** Build Release 0 errores/0 advertencias, 21/21 pruebas unitarias y verificación HTTP 200 en `/`, `/clientes`, `/consumos/nuevo`, `/abonos/nuevo` y CSS RCL en `ClubDeudas.Web`.
-- **Próximo objetivo:** Ejecutar Hito 4 (Auditoría, Configuración, Respaldos y Exportación PDF/CSV).
+- **Resumen:** Layout mobile-first y pantallas Dashboard, Directorio de Clientes, Detalle/Historial, Nuevo Consumo y Nuevo Abono compartidas en `ClubDeudas.UI` y conectadas en `ClubDeudas.Web`.
+- **Validación:** Build Release sin advertencias; 21/21 pruebas y HTTP 200 en todas las rutas Web.
+
+### [2026-12-26] — Hito 4: Auditoría, Configuración, Respaldos y Exportación
+- **Resumen:** Se implementaron `AuditoriaService`, `ExportacionService` (PDF 1.4 multi-página puro y CSV UTF-8 con BOM), `SqliteRespaldoService` (backup online y restauración verificada), helper JS de descargas, botones PDF/CSV en `ClienteDetalle`, pantalla `/configuracion` y visor `/auditoria`.
+- **Archivos clave:** `src/ClubDeudas.Application/DTOs/OperacionesDtos.cs`, `src/ClubDeudas.Application/Interfaces/IServiciosOperativos.cs`, `src/ClubDeudas.Application/Services/AuditoriaService.cs`, `src/ClubDeudas.Infrastructure/Services/GeneradorPdfEstadoCuenta.cs`, `src/ClubDeudas.Infrastructure/Services/ExportacionService.cs`, `src/ClubDeudas.Infrastructure/Services/SqliteRespaldoService.cs`, `src/ClubDeudas.UI/Pages/Configuracion.razor`, `src/ClubDeudas.UI/Pages/Auditoria.razor`, `src/ClubDeudas.UI/wwwroot/js/clubdeudas.js`, `tests/ClubDeudas.UnitTests/Services/OperacionesHito4Tests.cs`.
+- **Validación:** Build Release 0 errores/0 advertencias, 25/25 pruebas unitarias aprobadas y verificación HTTP 200 en `/configuracion`, `/auditoria` y `clubdeudas.js`.
+- **Próximo objetivo:** Ejecutar Hito 5 (Empaquetado Android .NET MAUI APK, pruebas E2E de aceptación y guía `docs/DESPLIEGUE.md`).

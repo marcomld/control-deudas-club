@@ -124,3 +124,17 @@ El problema central del club de nutrición es gestionar clientes que mezclan con
 - **Validaciones:** Impedir montos negativos, montos en cero o abonos que excedan la deuda pendiente del cliente.
 - **Auditoría:** Todo movimiento financiero y anulación queda registrado automáticamente en `LogAuditoria` desde `DbContext.SaveChangesAsync()`.
 - **Diseño Responsivo:** Interfaz optimizada primero para pantalla móvil (uso con una sola mano en el club) y adaptable a navegador de escritorio.
+
+---
+
+## 5. Servicios de Aplicación e Infraestructura
+
+- **`IClienteService` / `ClienteService`:** Gestión de clientes, cálculo en tiempo real de saldo y estado (`AlDia`, `Pendiente`, `EnMora`), filtros e historial cronológico unificado.
+- **`IConsumoService` / `ConsumoService`:** Registro atómico de consumos con abono inicial opcional y anulación lógica validando ausencia de abonos activos.
+- **`IAbonoService` / `AbonoService`:** Distribución automática **FIFO** y **Manual**, vista previa FIFO, bloqueo de sobrepagos y anulación lógica con recálculo de saldos.
+- **`IDashboardService` / `DashboardService`:** Indicadores del club (`TotalPorCobrar`, `CobradoHoy`, `CobradoMes`) y alertas priorizadas de clientes en mora.
+- **`IConfiguracionService` / `ConfiguracionService`:** Administración del registro singleton `ConfiguracionSistema`.
+- **`IAuditoriaService` / `AuditoriaService`:** Consulta filtrable de `LogAuditoria` (por entidad, acción y rango de fechas).
+- **`IExportacionService` / `ExportacionService`:** Generación de Estado de Cuenta en **PDF 1.4** (sin dependencias nativas, compatible con Android) y movimientos en **CSV UTF-8 con BOM**.
+- **`IRespaldoService` / `SqliteRespaldoService`:** Copia en caliente mediante `SqliteConnection.BackupDatabase` y restauración validada con `PRAGMA integrity_check` y verificación de esquema.
+

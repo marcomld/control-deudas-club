@@ -1,4 +1,5 @@
 using ClubDeudas.Application.Common.Interfaces;
+using ClubDeudas.Application.Interfaces;
 using ClubDeudas.Infrastructure.Persistence;
 using ClubDeudas.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         string sqliteConnectionString)
     {
+        services.AddSingleton(new SqliteStorageOptions(sqliteConnectionString));
         services.AddSingleton<IRelojSistema, RelojSistema>();
 
         services.AddDbContext<ClubDeudasDbContext>(options =>
@@ -19,6 +21,9 @@ public static class DependencyInjection
 
         services.AddScoped<IClubDeudasDbContext>(sp =>
             sp.GetRequiredService<ClubDeudasDbContext>());
+
+        services.AddScoped<IExportacionService, ExportacionService>();
+        services.AddScoped<IRespaldoService, SqliteRespaldoService>();
 
         return services;
     }

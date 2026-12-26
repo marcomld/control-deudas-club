@@ -3,6 +3,8 @@
 @inject IConsumoService ConsumoService
 @inject IAbonoService AbonoService
 @inject IConfiguracionService ConfiguracionService
+@inject IExportacionService ExportacionService
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
 <div style="margin-bottom: 12px;">
@@ -37,9 +39,17 @@ else if (_detalle is not null)
                     }
                 </div>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" @onclick="AbrirModalEditar">
-                ✏️ Editar cliente
-            </button>
+            <div class="actions-row">
+                <button type="button" class="btn btn-outline btn-sm" @onclick="ExportarPdfAsync" disabled="@_exportando">
+                    📄 PDF
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" @onclick="ExportarCsvAsync" disabled="@_exportando">
+                    📊 CSV
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" @onclick="AbrirModalEditar">
+                    ✏️ Editar
+                </button>
+            </div>
         </div>
 
         <div class="divider"></div>
@@ -410,6 +420,54 @@ else if (_detalle is not null)
         catch (ReglaNegocioException ex)
         {
             _errorEditar = ex.Message;
+        }
+    }
+
+    private bool _exportando;
+
+    private async Task ExportarPdfAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _exportando = true;
+        try
+        {
+            var archivo = await ExportacionService.ExportarEstadoCuentaPdfAsync(_detalle.Id);
+            await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64",
+                archivo.NombreArchivo,
+                archivo.ContentType,
+                Convert.ToBase64String(archivo.Contenido));
+            _mensaje = $"Estado de cuenta exportado: {archivo.NombreArchivo}";
+        }
+        finally
+        {
+            _exportando = false;
+        }
+    }
+
+    private async Task ExportarCsvAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _exportando = true;
+        try
+        {
+            var archivo = await ExportacionService.ExportarMovimientosCsvAsync(_detalle.Id);
+            await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64",
+                archivo.NombreArchivo,
+                archivo.ContentType,
+                Convert.ToBase64String(archivo.Contenido));
+            _mensaje = $"Movimientos exportados: {archivo.NombreArchivo}";
+        }
+        finally
+        {
+            _exportando = false;
         }
     }
 }
