@@ -39,7 +39,7 @@ public class OperacionesHito4Tests
         var pdf = await exportService.ExportarEstadoCuentaPdfAsync(clienteId);
 
         pdf.ContentType.Should().Be("application/pdf");
-        pdf.NombreArchivo.Should().EndWith(".pdf");
+        pdf.NombreArchivo.Should().Be("estado_cuenta_sofia_pena_20261226.pdf");
         pdf.Contenido.Length.Should().BeGreaterThan(1500);
 
         var textoPdf = Encoding.Latin1.GetString(pdf.Contenido);

@@ -134,11 +134,16 @@ public class ExportacionService : IExportacionService
 
     private static string SanitizarNombreArchivo(string nombre)
     {
-        var limpio = new string(nombre
-            .Trim()
-            .ToLowerInvariant()
-            .Select(ch => char.IsLetterOrDigit(ch) ? ch : '_')
-            .ToArray());
+        var normalizado = nombre.Trim().Normalize(NormalizationForm.FormD);
+        var sinTildes = normalizado
+            .Where(ch => CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+            .Select(ch => char.IsLetterOrDigit(ch) ? char.ToLowerInvariant(ch) : '_');
+
+        var limpio = new string(sinTildes.ToArray()).Trim('_');
+        while (limpio.Contains("__", StringComparison.Ordinal))
+        {
+            limpio = limpio.Replace("__", "_", StringComparison.Ordinal);
+        }
 
         return string.IsNullOrWhiteSpace(limpio) ? "cliente" : limpio;
     }

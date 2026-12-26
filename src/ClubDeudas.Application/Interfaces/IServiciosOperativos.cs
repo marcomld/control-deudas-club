@@ -29,3 +29,10 @@ public interface IRespaldoService
         byte[] contenidoDb,
         CancellationToken cancellationToken = default);
 }
+
+public interface IDescargaArchivoService
+{
+    Task<ResultadoDescargaArchivoDto> GuardarOCompartirAsync(
+        ArchivoExportadoDto archivo,
+        CancellationToken cancellationToken = default);
+}

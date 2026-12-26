@@ -137,4 +137,5 @@ El problema central del club de nutrición es gestionar clientes que mezclan con
 - **`IAuditoriaService` / `AuditoriaService`:** Consulta filtrable de `LogAuditoria` (por entidad, acción y rango de fechas).
 - **`IExportacionService` / `ExportacionService`:** Generación de Estado de Cuenta en **PDF 1.4** (sin dependencias nativas, compatible con Android) y movimientos en **CSV UTF-8 con BOM**.
 - **`IRespaldoService` / `SqliteRespaldoService`:** Copia en caliente mediante `SqliteConnection.BackupDatabase` y restauración validada con `PRAGMA integrity_check` y verificación de esquema.
+- **`IDescargaArchivoService`:** Abstracción por plataforma para guardar/compartir exportaciones PDF, CSV y respaldos `.db` (`WebDescargaArchivoService` vía navegador y `MauiDescargaArchivoService` guardando en `Descargas/ClubDeudas` mediante `MediaStore` + menú nativo Compartir/Abrir en Android).
 
