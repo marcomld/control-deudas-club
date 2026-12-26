@@ -39,8 +39,8 @@ Resolver el control diario de saldos pendientes por cliente cuando existen pagos
 
 | Hito | Nombre | Estado |
 | :--- | :--- | :--- |
-| **Hito 1** | Configuración base, solución .NET, Clean Architecture y Modelo de Datos | Pendiente |
-| **Hito 2** | Motor de Deudas, Consumos y Abonos (Lógica de negocio + Pruebas unitarias) | Pendiente |
+| **Hito 1** | Configuración base, solución .NET, Clean Architecture y Modelo de Datos | Completado |
+| **Hito 2** | Motor de Deudas, Consumos y Abonos (Lógica de negocio + Pruebas unitarias) | En progreso |
 | **Hito 3** | Interfaz de Usuario MVP (Dashboard, Directorio de Clientes, Registro de Movimientos) | Pendiente |
 | **Hito 4** | Reglas no funcionales: Auditoría, Respaldos, Filtros de Mora y Exportación (PDF/CSV) | Pendiente |
 | **Hito 5** | Empaquetado Android APK (.NET MAUI), Pruebas integrales y Despliegue | Pendiente |
