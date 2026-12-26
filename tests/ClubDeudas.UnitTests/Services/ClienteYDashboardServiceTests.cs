@@ -114,5 +114,55 @@ public class ClienteYDashboardServiceTests
 
         var activos = await env.ClienteService.ObtenerListaAsync();
         activos.Should().BeEmpty();
+
+        var conInactivos = await env.ClienteService.ObtenerListaAsync(new FiltroClientesRequest(IncluirInactivos: true));
+        conInactivos.Should().ContainSingle(c => c.Id == clienteId && !c.Activo);
+
+        await env.ClienteService.ReactivarAsync(clienteId);
+        var reactivados = await env.ClienteService.ObtenerListaAsync();
+        reactivados.Should().ContainSingle(c => c.Id == clienteId && c.Activo);
+    }
+
+    [Fact]
+    public async Task EliminarDefinitivamente_SinMovimientos_DebeEliminarYRegistrarAuditoria()
+    {
+        using var env = new EntornoFinancieroPrueba();
+        var clienteId = await env.ClienteService.CrearAsync(new CrearClienteRequest("Cliente Prueba Vacío"));
+
+        var detalle = await env.ClienteService.ObtenerDetalleAsync(clienteId);
+        detalle.TieneMovimientos.Should().BeFalse();
+
+        await env.ClienteService.EliminarDefinitivamenteAsync(clienteId);
+
+        (await env.ClienteService.ObtenerListaAsync(new FiltroClientesRequest(IncluirInactivos: true))).Should().BeEmpty();
+
+        var logEliminacion = env.Context.LogsAuditoria
+            .FirstOrDefault(l => l.Entidad == "Cliente" && l.EntidadId == clienteId.ToString() && l.Accion == "Eliminar");
+        logEliminacion.Should().NotBeNull();
+        logEliminacion!.DetalleJson.Should().Contain("Cliente Prueba Vacío");
+    }
+
+    [Fact]
+    public async Task EliminarDefinitivamente_ConHistorialFinancieroPagadoOAnulado_DebeBloquearPorInmutabilidad()
+    {
+        using var env = new EntornoFinancieroPrueba();
+        var clienteId = await env.ClienteService.CrearAsync(new CrearClienteRequest("Cliente Con Historial"));
+
+        var consumo = await env.ConsumoService.RegistrarAsync(new RegistrarConsumoRequest(
+            clienteId, new DateTime(2026, 12, 26), 6.00m));
+        await env.ConsumoService.AnularAsync(new AnularMovimientoRequest(consumo.ConsumoId, "Consumo de prueba"));
+
+        var detalle = await env.ClienteService.ObtenerDetalleAsync(clienteId);
+        detalle.SaldoPendiente.Should().Be(0m);
+        detalle.TieneMovimientos.Should().BeTrue();
+
+        // Eliminación física bloqueada por inmutabilidad contable
+        var intentoEliminar = () => env.ClienteService.EliminarDefinitivamenteAsync(clienteId);
+        await intentoEliminar.Should().ThrowAsync<ReglaNegocioException>()
+            .WithMessage("*inmutabilidad contable*");
+
+        // Archivar (desactivar) sí debe permitirse porque el saldo es $0.00
+        await env.ClienteService.DesactivarAsync(clienteId);
+        (await env.ClienteService.ObtenerListaAsync()).Should().BeEmpty();
     }
 }

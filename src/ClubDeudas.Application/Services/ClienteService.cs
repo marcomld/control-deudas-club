@@ -193,6 +193,8 @@ public class ClienteService : IClienteService
             .ThenBy(m => m.Tipo == "Abono" ? 0 : 1)
             .ToList();
 
+        var tieneMovimientos = cliente.Consumos.Count > 0 || cliente.Abonos.Count > 0;
+
         return new ClienteDetalleDto(
             cliente.Id,
             cliente.NombreCompleto,
@@ -203,6 +205,7 @@ public class ClienteService : IClienteService
             saldo,
             estado,
             diasAtraso,
+            tieneMovimientos,
             deudasActivas,
             historial);
     }
@@ -274,13 +277,71 @@ public class ClienteService : IClienteService
             throw new ReglaNegocioException("El cliente especificado no existe.");
         }
 
+        if (!cliente.Activo)
+        {
+            throw new ReglaNegocioException("El cliente ya se encuentra archivado/inactivo.");
+        }
+
         if (cliente.Consumos.Any(c => !c.Anulado && c.SaldoPendiente > 0m))
         {
-            throw new ReglaNegocioException("No se puede desactivar un cliente con deudas pendientes.");
+            throw new ReglaNegocioException("No se puede archivar un cliente con saldo pendiente. Liquide o anule primero sus deudas activas.");
         }
 
         cliente.Activo = false;
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ReactivarAsync(
+        Guid clienteId,
+        CancellationToken cancellationToken = default)
+    {
+        var cliente = await _context.Clientes
+            .FirstOrDefaultAsync(c => c.Id == clienteId, cancellationToken);
+
+        if (cliente is null)
+        {
+            throw new ReglaNegocioException("El cliente especificado no existe.");
+        }
+
+        if (cliente.Activo)
+        {
+            throw new ReglaNegocioException("El cliente ya se encuentra activo.");
+        }
+
+        cliente.Activo = true;
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task EliminarDefinitivamenteAsync(
+        Guid clienteId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaccion = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        var cliente = await _context.Clientes
+            .Include(c => c.Consumos)
+            .Include(c => c.Abonos)
+            .FirstOrDefaultAsync(c => c.Id == clienteId, cancellationToken);
+
+        if (cliente is null)
+        {
+            throw new ReglaNegocioException("El cliente especificado no existe.");
+        }
+
+        if (cliente.Consumos.Any(c => !c.Anulado && c.SaldoPendiente > 0m))
+        {
+            throw new ReglaNegocioException("No se puede eliminar un cliente con saldo pendiente.");
+        }
+
+        if (cliente.Consumos.Count > 0 || cliente.Abonos.Count > 0)
+        {
+            throw new ReglaNegocioException(
+                "Por inmutabilidad contable no se puede eliminar definitivamente un cliente que tiene historial de consumos o abonos. Utilice 'Archivar (Desactivar)' cuando su saldo esté en $0.00.");
+        }
+
+        _context.Clientes.Remove(cliente);
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaccion.CommitAsync(cancellationToken);
     }
 
     private static string ValidarNombre(string? nombre)

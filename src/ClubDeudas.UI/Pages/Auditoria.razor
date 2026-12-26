@@ -33,6 +33,7 @@
                 <option value="Crear">Crear</option>
                 <option value="Actualizar">Actualizar</option>
                 <option value="Anular">Anular</option>
+                <option value="Eliminar">Eliminar</option>
             </select>
         </div>
     </div>
@@ -54,7 +55,7 @@ else
             var badgeClase = log.Accion switch
             {
                 "Crear" => "badge-success",
-                "Anular" => "badge-danger",
+                "Anular" or "Eliminar" => "badge-danger",
                 _ => "badge-warning"
             };
 

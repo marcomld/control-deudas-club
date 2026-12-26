@@ -22,11 +22,28 @@ else if (_errorCarga is not null)
 else if (_detalle is not null)
 {
     <div class="card" style="margin-bottom: 14px;">
+        @if (!_detalle.Activo)
+        {
+            <div class="alert alert-warning" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                <span>📦 Este cliente está <strong>archivado</strong> (oculto del directorio activo y del dashboard).</span>
+                <button type="button" class="btn btn-primary btn-sm" @onclick="ReactivarClienteAsync" disabled="@_procesandoGestion">
+                    ♻️ Reactivar cliente
+                </button>
+            </div>
+        }
+
         <div class="page-header" style="margin-bottom: 10px;">
             <div>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <h1 class="page-title">@_detalle.NombreCompleto</h1>
-                    <EstadoClienteBadge Estado="@_detalle.Estado" DiasAtraso="@_detalle.DiasAtrasoMaximo" />
+                    @if (!_detalle.Activo)
+                    {
+                        <span class="badge badge-neutral">Archivado</span>
+                    }
+                    else
+                    {
+                        <EstadoClienteBadge Estado="@_detalle.Estado" DiasAtraso="@_detalle.DiasAtrasoMaximo" />
+                    }
                 </div>
                 <div class="client-meta" style="margin-top: 6px;">
                     @if (!string.IsNullOrWhiteSpace(_detalle.Telefono))
@@ -49,6 +66,9 @@ else if (_detalle is not null)
                 <button type="button" class="btn btn-outline btn-sm" @onclick="AbrirModalEditar">
                     ✏️ Editar
                 </button>
+                <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger);" @onclick="AbrirModalGestion">
+                    🗑️ Eliminar
+                </button>
             </div>
         </div>
 
@@ -63,14 +83,22 @@ else if (_detalle is not null)
             </div>
 
             <div class="actions-row">
-                <a href="/consumos/nuevo?clienteId=@_detalle.Id" class="btn btn-primary">+ Consumo</a>
-                @if (_detalle.SaldoPendiente > 0m)
+                @if (_detalle.Activo)
                 {
-                    <a href="/abonos/nuevo?clienteId=@_detalle.Id" class="btn btn-success">+ Abono</a>
+                    <a href="/consumos/nuevo?clienteId=@_detalle.Id" class="btn btn-primary">+ Consumo</a>
+                    @if (_detalle.SaldoPendiente > 0m)
+                    {
+                        <a href="/abonos/nuevo?clienteId=@_detalle.Id" class="btn btn-success">+ Abono</a>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-success" disabled>+ Abono (Al día)</button>
+                    }
                 }
                 else
                 {
-                    <button type="button" class="btn btn-success" disabled>+ Abono (Al día)</button>
+                    <button type="button" class="btn btn-primary" disabled>+ Consumo</button>
+                    <button type="button" class="btn btn-success" disabled>+ Abono</button>
                 }
             </div>
         </div>
@@ -290,6 +318,83 @@ else if (_detalle is not null)
     </div>
 }
 
+@if (_mostrarModalGestion && _detalle is not null)
+{
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3 class="modal-title">Archivar o Eliminar Cliente</h3>
+
+            @if (!string.IsNullOrWhiteSpace(_errorGestion))
+            {
+                <div class="alert alert-danger">@_errorGestion</div>
+            }
+
+            @if (_detalle.SaldoPendiente > 0m)
+            {
+                <div class="alert alert-danger">
+                    <strong>Acción bloqueada por saldo pendiente:</strong> @_detalle.NombreCompleto tiene una deuda activa de
+                    <strong>@_moneda@_detalle.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)</strong>.
+                    Primero debe liquidar el saldo o anular los consumos pendientes antes de archivar o eliminar.
+                </div>
+            }
+            else
+            {
+                @if (_detalle.Activo)
+                {
+                    <div class="card" style="background: var(--surface-muted); margin-bottom: 12px;">
+                        <strong style="display: block; margin-bottom: 4px;">📦 Opción 1: Archivar (Desactivar) — Recomendado</strong>
+                        <p class="client-meta" style="margin: 0 0 10px;">
+                            Oculta al cliente del directorio principal y del dashboard, pero conserva su historial financiero inmutable y permite reactivarlo después.
+                        </p>
+                        <button type="button"
+                                class="btn btn-primary btn-sm"
+                                @onclick="ArchivarClienteAsync"
+                                disabled="@_procesandoGestion">
+                            @(_procesandoGestion ? "Archivando..." : "Archivar cliente")
+                        </button>
+                    </div>
+                }
+
+                <div class="card" style="border-color: #fecaca;">
+                    <strong style="display: block; margin-bottom: 4px; color: var(--danger);">🗑️ Opción 2: Eliminar definitivamente</strong>
+                    @if (_detalle.TieneMovimientos)
+                    {
+                        <p class="client-meta" style="margin: 0;">
+                            <strong>Bloqueado por inmutabilidad contable:</strong> Este cliente tiene consumos o abonos en su historial.
+                            Para proteger la auditoría financiera no puede borrarse físicamente; utiliza <strong>Archivar</strong> arriba.
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="client-meta" style="margin: 0 0 10px;">
+                            Este cliente no tiene ningún consumo ni abono registrado. Su eliminación es permanente y quedará registrada en la auditoría.
+                            Para confirmar, escribe <strong>ELIMINAR</strong> abajo:
+                        </p>
+                        <input type="text"
+                               class="form-control"
+                               style="margin-bottom: 10px;"
+                               placeholder="Escribe ELIMINAR para confirmar"
+                               @bind="_textoConfirmacionEliminar"
+                               @bind:event="oninput" />
+                        <button type="button"
+                                class="btn btn-danger btn-sm"
+                                @onclick="EliminarClienteDefinitivamenteAsync"
+                                disabled="@(_procesandoGestion || !string.Equals(_textoConfirmacionEliminar?.Trim(), "ELIMINAR", StringComparison.Ordinal))">
+                            @(_procesandoGestion ? "Eliminando..." : "Eliminar definitivamente")
+                        </button>
+                    }
+                </div>
+            }
+
+            <div class="actions-row" style="justify-content: flex-end; margin-top: 14px;">
+                <button type="button" class="btn btn-outline" @onclick="CerrarModalGestion" disabled="@_procesandoGestion">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public Guid ClienteId { get; set; }
 
@@ -310,6 +415,11 @@ else if (_detalle is not null)
     private string? _editTelefono;
     private string? _editNotas;
     private string? _errorEditar;
+
+    private bool _mostrarModalGestion;
+    private bool _procesandoGestion;
+    private string? _errorGestion;
+    private string _textoConfirmacionEliminar = string.Empty;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -478,6 +588,98 @@ else if (_detalle is not null)
         finally
         {
             _exportando = false;
+        }
+    }
+
+    private void AbrirModalGestion()
+    {
+        _errorGestion = null;
+        _textoConfirmacionEliminar = string.Empty;
+        _mostrarModalGestion = true;
+    }
+
+    private void CerrarModalGestion()
+    {
+        _mostrarModalGestion = false;
+        _errorGestion = null;
+        _textoConfirmacionEliminar = string.Empty;
+    }
+
+    private async Task ArchivarClienteAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _procesandoGestion = true;
+        _errorGestion = null;
+
+        try
+        {
+            await ClienteService.DesactivarAsync(_detalle.Id);
+            CerrarModalGestion();
+            Navigation.NavigateTo("/clientes");
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorGestion = ex.Message;
+        }
+        finally
+        {
+            _procesandoGestion = false;
+        }
+    }
+
+    private async Task ReactivarClienteAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _procesandoGestion = true;
+        _errorAccion = null;
+
+        try
+        {
+            await ClienteService.ReactivarAsync(_detalle.Id);
+            _mensaje = "Cliente reactivado correctamente.";
+            await CargarDetalleAsync();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorAccion = ex.Message;
+        }
+        finally
+        {
+            _procesandoGestion = false;
+        }
+    }
+
+    private async Task EliminarClienteDefinitivamenteAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _procesandoGestion = true;
+        _errorGestion = null;
+
+        try
+        {
+            await ClienteService.EliminarDefinitivamenteAsync(_detalle.Id);
+            CerrarModalGestion();
+            Navigation.NavigateTo("/clientes");
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorGestion = ex.Message;
+        }
+        finally
+        {
+            _procesandoGestion = false;
         }
     }
 }

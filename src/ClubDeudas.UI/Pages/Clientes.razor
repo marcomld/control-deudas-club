@@ -42,6 +42,11 @@
             Al día
         </button>
     </div>
+
+    <label style="display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.86rem; color: var(--text-muted); cursor: pointer;">
+        <input type="checkbox" checked="@_incluirInactivos" @onchange="OnIncluirInactivosChangedAsync" />
+        <span>Mostrar clientes archivados</span>
+    </label>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(_mensajeExito))
@@ -67,11 +72,19 @@ else
         @foreach (var cliente in _clientes)
         {
             <a href="/clientes/@cliente.Id"
-               class="client-card @(cliente.Estado == EstadoCliente.EnMora ? "client-card-mora" : "")">
+               class="client-card @(cliente.Estado == EstadoCliente.EnMora ? "client-card-mora" : "")"
+               style="@(!cliente.Activo ? "opacity: 0.72;" : "")">
                 <div>
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span class="client-name">@cliente.NombreCompleto</span>
-                        <EstadoClienteBadge Estado="@cliente.Estado" DiasAtraso="@cliente.DiasAtrasoMaximo" />
+                        @if (!cliente.Activo)
+                        {
+                            <span class="badge badge-neutral">Archivado</span>
+                        }
+                        else
+                        {
+                            <EstadoClienteBadge Estado="@cliente.Estado" DiasAtraso="@cliente.DiasAtrasoMaximo" />
+                        }
                     </div>
                     <div class="client-meta">
                         @if (!string.IsNullOrWhiteSpace(cliente.Telefono))
@@ -163,11 +176,19 @@ else
         await CargarClientesAsync();
     }
 
+    private bool _incluirInactivos;
+
     private async Task CargarClientesAsync()
     {
         _cargando = true;
-        _clientes = await ClienteService.ObtenerListaAsync(new FiltroClientesRequest(_busqueda, _filtroEstado));
+        _clientes = await ClienteService.ObtenerListaAsync(new FiltroClientesRequest(_busqueda, _filtroEstado, _incluirInactivos));
         _cargando = false;
+    }
+
+    private async Task OnIncluirInactivosChangedAsync(ChangeEventArgs e)
+    {
+        _incluirInactivos = e.Value is bool b && b;
+        await CargarClientesAsync();
     }
 
     private async Task OnBusquedaChanged(ChangeEventArgs e)
