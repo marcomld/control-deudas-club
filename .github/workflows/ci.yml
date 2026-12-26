@@ -1,0 +1,29 @@
+name: CI - Build y Pruebas (.NET 8)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore ClubDeudas.sln
+
+      - name: Compilar solución
+        run: dotnet build ClubDeudas.sln --no-restore --configuration Release
+
+      - name: Ejecutar pruebas unitarias
+        run: dotnet test ClubDeudas.sln --no-build --configuration Release --verbosity normal
