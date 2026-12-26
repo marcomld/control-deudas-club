@@ -9,11 +9,12 @@ Resolver el control diario de saldos pendientes por cliente cuando existen pagos
 ## Stack Tecnológico
 
 - **Plataforma:** .NET 8 (Multiplataforma: Web + Android APK)
-- **Interfaz de Usuario:** .NET MAUI Blazor Hybrid + Razor Class Library (RCL) compartida
-- **Arquitectura:** Clean Architecture (Domain, Application, Infrastructure, Presentation)
-- **Persistencia:** Entity Framework Core (SQLite local *offline-first* en móvil / SQL Server o PostgreSQL opcional para sincronización Web/API)
-- **Pruebas:** xUnit + FluentAssertions (enfoque estricto en cálculos de saldos y distribución de abonos)
-- **Control de Versiones:** Git + GitHub (`main` / `develop` + Conventional Commits)
+- **Interfaz de Usuario:** .NET MAUI Blazor Hybrid + Razor Class Library (`ClubDeudas.UI`) compartida al 100%
+- **Arquitectura:** Clean Architecture (`Domain`, `Application`, `Infrastructure`, `UI`, `Web`, `Maui`)
+- **Persistencia:** Entity Framework Core + SQLite local *offline-first* con auditoría automática (`LogAuditoria`)
+- **Exportación y Respaldos:** Estado de cuenta PDF 1.4 (sin dependencias nativas), movimientos CSV UTF-8 BOM y respaldo/restauración SQLite verificada
+- **Pruebas:** xUnit + FluentAssertions (26 pruebas unitarias, de persistencia y de aceptación E2E)
+- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) con compilación, pruebas y empaquetado de APK Android
 
 ## Estructura del Repositorio
 
@@ -21,18 +22,28 @@ Resolver el control diario de saldos pendientes por cliente cuando existen pagos
 .
 ├── AGENTS.md                         # Instrucciones de trabajo autónomo para el agente (Antigravity)
 ├── README.md                         # Documentación principal del proyecto
-├── .gitignore                        # Exclusiones estándar de .NET / MAUI / IDE
+├── global.json                       # SDK .NET 8 fijado
+├── ClubDeudas.sln                    # Solución principal (Core, UI, Web y Pruebas)
+├── ClubDeudas.Mobile.sln             # Solución completa incluyendo .NET MAUI Android
 ├── .github/
+│   ├── workflows/ci.yml              # CI: build, pruebas y compilación APK Android
 │   ├── PULL_REQUEST_TEMPLATE.md      # Checklist obligatorio de Pull Requests
-│   └── ISSUE_TEMPLATE/
-│       ├── bug_report.md             # Plantilla de reporte de errores
-│       ├── feature_request.md        # Plantilla de funcionalidades
-│       └── task_tecnica.md           # Plantilla de tareas técnicas
-└── docs/
-    ├── ARQUITECTURA.md               # Modelo de datos, reglas financieras y arquitectura técnica
-    ├── FLUJO_PANTALLAS.md            # Flujo UX/UI de las pantallas del MVP
-    ├── PLAN_HITOS.md                 # Hoja de ruta de los 5 hitos con criterios de aceptación
-    └── ESTADO_PROYECTO.md            # Bitácora viva actualizada automáticamente en cada hito
+│   └── ISSUE_TEMPLATE/               # Plantillas de issues
+├── docs/
+│   ├── ARQUITECTURA.md               # Modelo de datos, reglas financieras y arquitectura técnica
+│   ├── FLUJO_PANTALLAS.md            # Flujo UX/UI de las pantallas del MVP
+│   ├── PLAN_HITOS.md                 # Hoja de ruta de los 5 hitos con criterios de aceptación
+│   ├── ESTADO_PROYECTO.md            # Bitácora viva actualizada en cada hito
+│   └── DESPLIEGUE.md                 # Guía paso a paso para Web y firma/instalación de APK Android
+├── src/
+│   ├── ClubDeudas.Domain/            # Entidades, enums y excepciones de dominio
+│   ├── ClubDeudas.Application/       # Servicios financieros, DTOs e interfaces
+│   ├── ClubDeudas.Infrastructure/    # EF Core SQLite, migraciones, auditoría, PDF/CSV y respaldos
+│   ├── ClubDeudas.UI/                # Razor Class Library compartida (Web + MAUI)
+│   ├── ClubDeudas.Web/               # Host Web Blazor Server
+│   └── ClubDeudas.Maui/              # Host nativo Android .NET MAUI Blazor Hybrid
+└── tests/
+    └── ClubDeudas.UnitTests/         # Pruebas unitarias y E2E de aceptación
 ```
 
 ## Mapa de Hitos
@@ -43,26 +54,25 @@ Resolver el control diario de saldos pendientes por cliente cuando existen pagos
 | **Hito 2** | Motor de Deudas, Consumos y Abonos (Lógica de negocio + Pruebas unitarias) | Completado |
 | **Hito 3** | Interfaz de Usuario MVP (Dashboard, Directorio de Clientes, Registro de Movimientos) | Completado |
 | **Hito 4** | Reglas no funcionales: Auditoría, Respaldos, Filtros de Mora y Exportación (PDF/CSV) | Completado |
-| **Hito 5** | Empaquetado Android APK (.NET MAUI), Pruebas integrales y Despliegue | En progreso |
+| **Hito 5** | Empaquetado Android APK (.NET MAUI), Pruebas integrales y Despliegue | Completado |
 
-> El estado detallado y actualizado se mantiene en [`docs/ESTADO_PROYECTO.md`](docs/ESTADO_PROYECTO.md).
+> El detalle de avances y decisiones técnicas se mantiene en [`docs/ESTADO_PROYECTO.md`](docs/ESTADO_PROYECTO.md).
 
-## Flujo de Ramas y Commits
-
-- `main`: Rama de producción estable. Solo recibe merges desde `develop` o PRs verificados.
-- `develop`: Rama de integración continua de hitos.
-- `feature/hito-X-descripcion`: Ramas de trabajo por hito o tarea.
-- **Commits:** Usar [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
-
-## Arranque Rápido (una vez inicializada la solución en Hito 1)
+## Arranque Rápido
 
 ```bash
-# Restaurar dependencias
-dotnet restore
+# Restaurar y compilar solución principal
+dotnet restore ClubDeudas.sln
+dotnet build ClubDeudas.sln --configuration Release
 
-# Ejecutar pruebas unitarias
-dotnet test
+# Ejecutar pruebas unitarias y de aceptación (26 pruebas)
+dotnet test ClubDeudas.sln --configuration Release
 
-# Ejecutar versión Web (cuando esté configurada)
+# Ejecutar versión Web
 dotnet run --project src/ClubDeudas.Web
+
+# Compilar APK Android (.NET MAUI - requiere workload maui-android)
+dotnet publish src/ClubDeudas.Maui/ClubDeudas.Maui.csproj -f net8.0-android -c Release
 ```
+
+Consulta [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) para instrucciones completas de publicación Web, generación de keystore y firma del APK Android.
