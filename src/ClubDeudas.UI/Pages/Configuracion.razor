@@ -2,7 +2,7 @@
 @inject IConfiguracionService ConfiguracionService
 @inject IRespaldoService RespaldoService
 @inject IExportacionService ExportacionService
-@inject IJSRuntime JS
+@inject IDescargaArchivoService DescargaArchivoService
 
 <div class="page-header">
     <div>
@@ -153,8 +153,8 @@
         try
         {
             var archivo = await ExportacionService.ExportarMovimientosCsvAsync();
-            await DescargarEnNavegadorAsync(archivo);
-            _mensaje = $"Exportación generada: {archivo.NombreArchivo}";
+            var resultado = await DescargaArchivoService.GuardarOCompartirAsync(archivo);
+            _mensaje = resultado.MensajeUsuario;
         }
         catch (Exception ex)
         {
@@ -175,8 +175,8 @@
         try
         {
             var archivo = await RespaldoService.ExportarBaseDatosAsync();
-            await DescargarEnNavegadorAsync(archivo);
-            _mensaje = $"Respaldo descargado correctamente: {archivo.NombreArchivo}";
+            var resultado = await DescargaArchivoService.GuardarOCompartirAsync(archivo);
+            _mensaje = resultado.MensajeUsuario;
         }
         catch (Exception ex)
         {
@@ -244,11 +244,5 @@
     {
         _archivoPendienteNombre = null;
         _bytesPendientes = null;
-    }
-
-    private async Task DescargarEnNavegadorAsync(ArchivoExportadoDto archivo)
-    {
-        var base64 = Convert.ToBase64String(archivo.Contenido);
-        await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64", archivo.NombreArchivo, archivo.ContentType, base64);
     }
 }

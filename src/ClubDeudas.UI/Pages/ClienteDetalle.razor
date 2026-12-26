@@ -4,7 +4,7 @@
 @inject IAbonoService AbonoService
 @inject IConfiguracionService ConfiguracionService
 @inject IExportacionService ExportacionService
-@inject IJSRuntime JS
+@inject IDescargaArchivoService DescargaArchivoService
 @inject NavigationManager Navigation
 
 <div style="margin-bottom: 12px;">
@@ -79,6 +79,11 @@ else if (_detalle is not null)
     @if (!string.IsNullOrWhiteSpace(_mensaje))
     {
         <div class="alert alert-success">@_mensaje</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_errorAccion))
+    {
+        <div class="alert alert-danger">@_errorAccion</div>
     }
 
     <div class="tabs">
@@ -424,6 +429,7 @@ else if (_detalle is not null)
     }
 
     private bool _exportando;
+    private string? _errorAccion;
 
     private async Task ExportarPdfAsync()
     {
@@ -433,14 +439,16 @@ else if (_detalle is not null)
         }
 
         _exportando = true;
+        _errorAccion = null;
         try
         {
             var archivo = await ExportacionService.ExportarEstadoCuentaPdfAsync(_detalle.Id);
-            await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64",
-                archivo.NombreArchivo,
-                archivo.ContentType,
-                Convert.ToBase64String(archivo.Contenido));
-            _mensaje = $"Estado de cuenta exportado: {archivo.NombreArchivo}";
+            var resultado = await DescargaArchivoService.GuardarOCompartirAsync(archivo);
+            _mensaje = resultado.MensajeUsuario;
+        }
+        catch (Exception ex)
+        {
+            _errorAccion = $"No se pudo exportar el PDF: {ex.Message}";
         }
         finally
         {
@@ -456,14 +464,16 @@ else if (_detalle is not null)
         }
 
         _exportando = true;
+        _errorAccion = null;
         try
         {
             var archivo = await ExportacionService.ExportarMovimientosCsvAsync(_detalle.Id);
-            await JS.InvokeVoidAsync("clubDeudas.descargarArchivoBase64",
-                archivo.NombreArchivo,
-                archivo.ContentType,
-                Convert.ToBase64String(archivo.Contenido));
-            _mensaje = $"Movimientos exportados: {archivo.NombreArchivo}";
+            var resultado = await DescargaArchivoService.GuardarOCompartirAsync(archivo);
+            _mensaje = resultado.MensajeUsuario;
+        }
+        catch (Exception ex)
+        {
+            _errorAccion = $"No se pudo exportar el CSV: {ex.Message}";
         }
         finally
         {
