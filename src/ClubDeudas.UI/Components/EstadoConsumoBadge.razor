@@ -1,0 +1,20 @@
+@switch (Estado)
+{
+    case EstadoConsumo.Pagado:
+        <span class="badge badge-success">Pagado</span>
+        break;
+    case EstadoConsumo.Parcial:
+        <span class="badge badge-warning">Parcial</span>
+        break;
+    case EstadoConsumo.Pendiente:
+        <span class="badge badge-danger">Pendiente</span>
+        break;
+    case EstadoConsumo.Anulado:
+        <span class="badge badge-neutral">Anulado</span>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EstadoConsumo Estado { get; set; }
+}

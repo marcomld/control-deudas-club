@@ -1,0 +1,54 @@
+name: CI - Build, Pruebas y APK Android (.NET 8)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore ClubDeudas.sln
+
+      - name: Compilar solución
+        run: dotnet build ClubDeudas.sln --no-restore --configuration Release
+
+      - name: Ejecutar pruebas unitarias y de aceptación
+        run: dotnet test ClubDeudas.sln --no-build --configuration Release --verbosity normal
+
+  build-android-apk:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Instalar workload maui-android
+        run: dotnet workload install maui-android
+
+      - name: Compilar APK Android (Release)
+        run: dotnet publish src/ClubDeudas.Maui/ClubDeudas.Maui.csproj -f net8.0-android -c Release
+
+      - name: Subir artefacto APK Android
+        uses: actions/upload-artifact@v4
+        with:
+          name: clubdeudas-android-apk
+          path: src/ClubDeudas.Maui/bin/Release/net8.0-android/publish/*-Signed.apk
