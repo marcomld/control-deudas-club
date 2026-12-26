@@ -69,5 +69,6 @@ public sealed record ClienteDetalleDto(
     decimal SaldoPendiente,
     EstadoCliente Estado,
     int DiasAtrasoMaximo,
+    bool TieneMovimientos,
     IReadOnlyList<ConsumoDto> DeudasActivas,
     IReadOnlyList<MovimientoHistorialDto> HistorialMovimientos);

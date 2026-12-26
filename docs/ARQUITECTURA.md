@@ -129,7 +129,7 @@ El problema central del club de nutrición es gestionar clientes que mezclan con
 
 ## 5. Servicios de Aplicación e Infraestructura
 
-- **`IClienteService` / `ClienteService`:** Gestión de clientes, cálculo en tiempo real de saldo y estado (`AlDia`, `Pendiente`, `EnMora`), filtros e historial cronológico unificado.
+- **`IClienteService` / `ClienteService`:** Gestión de clientes, cálculo en tiempo real de saldo y estado (`AlDia`, `Pendiente`, `EnMora`), filtros (incluyendo archivados), historial cronológico unificado, archivado/reactivación (con saldo `$0.00`) y eliminación definitiva restringida exclusivamente a clientes sin movimientos financieros.
 - **`IConsumoService` / `ConsumoService`:** Registro atómico de consumos con abono inicial opcional y anulación lógica validando ausencia de abonos activos.
 - **`IAbonoService` / `AbonoService`:** Distribución automática **FIFO** y **Manual**, vista previa FIFO, bloqueo de sobrepagos y anulación lógica con recálculo de saldos.
 - **`IDashboardService` / `DashboardService`:** Indicadores del club (`TotalPorCobrar`, `CobradoHoy`, `CobradoMes`) y alertas priorizadas de clientes en mora.

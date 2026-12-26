@@ -105,3 +105,7 @@
 ### [2026-12-26] — Corrección v1.0.1: Exportación y Compartición Nativa de Archivos en Android
 - **Resumen:** Se introdujo `IDescargaArchivoService` (`WebDescargaArchivoService` en Web y `MauiDescargaArchivoService` en Android) para reemplazar la descarga `blob:` ignorada por Android WebView. En Android 10+ guarda PDF, CSV y respaldos `.db` en `Descargas/ClubDeudas` vía `MediaStore` (sin permisos adicionales) y abre el diálogo nativo Compartir/Abrir (`Share.Default.RequestAsync`). Además se normalizaron nombres de archivo sin tildes y se incrementó la versión del APK a `1.0.1` (`ApplicationVersion = 2`).
 - **Validación:** Build Release 0 advertencias, 26/26 pruebas aprobadas y publicación real de `com.clubnutricion.deudas-Signed.apk`.
+
+### [2026-12-26] — Mejora v1.0.2: Gestión Segura de Archivado, Reactivación y Eliminación de Clientes
+- **Resumen:** Se agregaron `ReactivarAsync` y `EliminarDefinitivamenteAsync` en `ClienteService`, filtro `Mostrar clientes archivados` en `/clientes`, acción `Eliminar` en `/auditoria`, y modal seguro **Archivar o Eliminar Cliente** en `ClienteDetalle.razor`. Reglas estrictas: bloquea archivar/eliminar si `SaldoPendiente > 0`; permite archivar (reversible) cuando `SaldoPendiente == 0` preservando historial contable; restringe la eliminación física únicamente a clientes con 0 consumos y 0 abonos exigiendo escribir `ELIMINAR` y registrando el evento en `LogAuditoria`.
+- **Validación:** Build Release 0 advertencias, 28/28 pruebas aprobadas y compilación Release `net8.0-android` v1.0.2.
