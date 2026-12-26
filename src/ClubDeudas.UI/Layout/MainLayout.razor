@@ -1,0 +1,78 @@
+@inherits LayoutComponentBase
+@inject IConfiguracionService ConfiguracionService
+
+<div class="app-shell">
+    <header class="mobile-header">
+        <div>
+            <div class="brand-title">🥤 @_nombreClub</div>
+            <div class="brand-subtitle">Control de Deudas y Abonos</div>
+        </div>
+        <a href="/consumos/nuevo" class="btn btn-sm" style="background: rgba(255,255,255,0.18); color: #fff;">+ Venta</a>
+    </header>
+
+    <aside class="desktop-sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-title">🥤 @_nombreClub</div>
+            <div class="brand-subtitle">Control de Deudas y Abonos</div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <NavLink class="sidebar-link" href="" Match="NavLinkMatch.All">
+                <span class="nav-icon">📊</span>
+                <span>Dashboard</span>
+            </NavLink>
+            <NavLink class="sidebar-link" href="clientes">
+                <span class="nav-icon">👥</span>
+                <span>Clientes</span>
+            </NavLink>
+            <NavLink class="sidebar-link" href="consumos/nuevo">
+                <span class="nav-icon">➕</span>
+                <span>Registrar Consumo</span>
+            </NavLink>
+            <NavLink class="sidebar-link" href="abonos/nuevo">
+                <span class="nav-icon">💵</span>
+                <span>Registrar Abono</span>
+            </NavLink>
+        </nav>
+    </aside>
+
+    <main class="app-content">
+        @Body
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navegación principal">
+        <NavLink class="bottom-nav-item" href="" Match="NavLinkMatch.All">
+            <span class="nav-icon">📊</span>
+            <span>Inicio</span>
+        </NavLink>
+        <NavLink class="bottom-nav-item" href="clientes">
+            <span class="nav-icon">👥</span>
+            <span>Clientes</span>
+        </NavLink>
+        <NavLink class="bottom-nav-item" href="consumos/nuevo">
+            <span class="nav-icon">➕</span>
+            <span>Consumo</span>
+        </NavLink>
+        <NavLink class="bottom-nav-item" href="abonos/nuevo">
+            <span class="nav-icon">💵</span>
+            <span>Abono</span>
+        </NavLink>
+    </nav>
+</div>
+
+@code {
+    private string _nombreClub = "Club de Nutrición";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var config = await ConfiguracionService.ObtenerAsync();
+            _nombreClub = config.NombreClub;
+        }
+        catch
+        {
+            _nombreClub = "Club de Nutrición";
+        }
+    }
+}

@@ -4,22 +4,22 @@
 
 ## Resumen Actual
 
-- **Hito actual:** Hito 3 — Interfaz de Usuario MVP (Blazor RCL Compartida)
-- **Estado general:** Hitos 1 y 2 completados y validados (21/21 pruebas financieras en verde)
+- **Hito actual:** Hito 4 — Auditoría, Configuración, Respaldos y Exportación
+- **Estado general:** Hitos 1, 2 y 3 completados y validados (build Release sin advertencias, 21/21 pruebas y validación HTTP de `ClubDeudas.Web`)
 - **Última actualización:** 2026-12-26
 
 ---
 
 ## Siguiente Paso Inmediato
 
-1. Crear rama `feature/hito-3-interfaz-blazor-rcl` desde `develop`.
-2. Construir en `src/ClubDeudas.UI` (Razor Class Library compartida):
-   - Layout responsivo *mobile-first* (`MainLayout.razor` con barra inferior en móvil y menú lateral en escritorio) y hoja de estilos compartida `wwwroot/css/clubdeudas.css`.
-   - Pantalla 1 (`/`): Dashboard Principal con KPIs (Total por Cobrar, Cobrado Hoy, Cobrado Mes), alertas de clientes en mora y acciones rápidas (`+ Registrar Consumo`, `+ Registrar Abono`).
-   - Pantalla 2 (`/clientes` y `/clientes/{ClienteId:guid}`): Directorio con búsqueda instantánea, chips (`Todos`, `Con deuda`, `En mora`, `Al día`), modal de creación/edición de cliente, vista de deudas activas e historial cronológico con notas y anulación con motivo obligatorio.
-   - Pantalla 3 (`/consumos/nuevo` y `/abonos/nuevo`): Formulario de Consumo con abono inicial opcional y cálculo en vivo; Formulario de Abono con selector FIFO vs. Manual y vista previa en vivo.
-3. Conectar `ClubDeudas.Web` a las páginas compartidas de `ClubDeudas.UI`, compilar, probar y validar en navegador real.
-4. Actualizar `docs/ESTADO_PROYECTO.md`, `README.md` y abrir/integrar PR a `develop`.
+1. Crear rama `feature/hito-4-auditoria-respaldos-exportacion` desde `develop`.
+2. Implementar servicios y pantallas del Hito 4:
+   - Pantalla `/configuracion` para editar `NombreClub`, `DiasUmbralMora` y `MonedaSimbolo`.
+   - Exportación de Estado de Cuenta de cliente a **PDF** (QuestPDF) y movimientos a **CSV** (con botón directo desde el detalle del cliente y descarga desde Web/MAUI vía JS interop).
+   - Servicio de respaldo y restauración local de la base de datos SQLite (`IRespaldoService` / `SqliteRespaldoService`) con validación de encabezado SQLite y copia segura (`VACUUM INTO` / respaldo íntegro).
+   - Servicio y pantalla `/auditoria` para consultar `LogAuditoria` con filtros por entidad, acción y fecha.
+3. Agregar pruebas unitarias para exportación PDF/CSV, respaldo/restauración SQLite y consulta de auditoría.
+4. Validar `dotnet build` y `dotnet test`, actualizar documentación y abrir/integrar PR a `develop`.
 
 ---
 
@@ -40,11 +40,11 @@
 - [x] Pruebas unitarias financieras al 100%
 
 ### Hito 3: Interfaz de Usuario MVP (Blazor RCL)
-- [ ] Layout responsivo mobile-first
-- [ ] Pantalla Dashboard + alertas en mora
-- [ ] Pantalla Directorio de Clientes + Detalle/Historial con notas
-- [ ] Pantallas de Registro de Consumo y Registro de Abono
-- [ ] Validación funcional en `ClubDeudas.Web`
+- [x] Layout responsivo mobile-first
+- [x] Pantalla Dashboard + alertas en mora
+- [x] Pantalla Directorio de Clientes + Detalle/Historial con notas
+- [x] Pantallas de Registro de Consumo y Registro de Abono
+- [x] Validación funcional en `ClubDeudas.Web`
 
 ### Hito 4: Auditoría, Configuración, Respaldos y Exportación
 - [ ] Pantalla de Configuración (`DiasUmbralMora`, nombre del club, moneda)
@@ -69,6 +69,7 @@
 - **Eliminación restringida en BD:** Todas las llaves foráneas financieras usan `DeleteBehavior.Restrict` para proteger la inmutabilidad contable.
 - **Abstracción de reloj (`IRelojSistema`):** Permite pruebas unitarias deterministas de días de mora y métricas diarias/mensuales.
 - **Integridad en anulación de consumos:** Un consumo con abonos activos aplicados no puede anularse directamente hasta anular primero sus abonos asociados, evitando dinero huérfano o saldos inconsistentes. Al anular un abono, los saldos de los consumos afectados se recalculan desde `MontoTotal - SUM(AplicacionAbono activas)`.
+- **Interactividad RCL compatible con Web y MAUI:** En `ClubDeudas.Web`, `@rendermode="InteractiveServer"` se aplica a nivel de `Routes` en `App.razor` junto con `.AddAdditionalAssemblies(...)` en `Program.cs`, manteniendo todos los componentes de `ClubDeudas.UI` libres de atributos específicos de ASP.NET Core para su uso directo en .NET MAUI Blazor Hybrid.
 
 ---
 
@@ -76,14 +77,17 @@
 
 ### [Inicialización] — Repositorio y Documentación Base
 - **Resumen:** Creación de `README.md`, `AGENTS.md`, `docs/ARQUITECTURA.md`, `docs/FLUJO_PANTALLAS.md`, `docs/PLAN_HITOS.md`, `docs/ESTADO_PROYECTO.md` y plantillas de GitHub.
-- **Próximo objetivo:** Ejecutar Hito 1.
 
 ### [2026-12-26] — Hito 1: Configuración Base, Solución .NET y Modelo de Datos
-- **Resumen:** Se organizó la documentación en `docs/` y `.github/`, se creó la solución Clean Architecture en .NET 8 (`ClubDeudas.sln` y `ClubDeudas.Mobile.sln`), se implementaron todas las entidades y enums del dominio, se configuró `ClubDeudasDbContext` con Fluent API (`decimal(18,2)` e índices), migración inicial `InitialCreate`, auditoría automática en `SaveChanges`/`SaveChangesAsync` y workflow CI en GitHub Actions.
-- **Validación:** `dotnet build ClubDeudas.sln --configuration Release` (0 errores, 0 advertencias) y `dotnet test ClubDeudas.sln` (3/3 pruebas aprobadas).
+- **Resumen:** Organización documental, solución Clean Architecture .NET 8, entidades/enums del dominio, `ClubDeudasDbContext` (SQLite + Fluent API + migración `InitialCreate`), auditoría automática y CI.
+- **Validación:** Build Release sin errores ni advertencias; 3/3 pruebas aprobadas.
 
 ### [2026-12-26] — Hito 2: Motor Financiero de Consumos, Abonos y Saldos
-- **Resumen:** Se implementaron los casos de uso y servicios financieros en `ClubDeudas.Application` (`ClienteService`, `ConsumoService`, `AbonoService`, `DashboardService`, `ConfiguracionService` y `CalculoFinancieroHelper`) con transacciones atómicas, redondeo `decimal` a 2 decimales, distribución FIFO y Manual, vista previa FIFO, bloqueo de sobrepagos y recálculo de saldos al anular abonos.
-- **Archivos clave:** `src/ClubDeudas.Application/DTOs/*`, `src/ClubDeudas.Application/Interfaces/IServiciosFinancieros.cs`, `src/ClubDeudas.Application/Services/*`, `tests/ClubDeudas.UnitTests/Helpers/EntornoFinancieroPrueba.cs`, `tests/ClubDeudas.UnitTests/Services/*`.
-- **Validación:** `dotnet build ClubDeudas.sln --configuration Release` (0 errores, 0 advertencias) y `dotnet test ClubDeudas.sln` (21/21 pruebas aprobadas).
-- **Próximo objetivo:** Ejecutar Hito 3 (Interfaz de Usuario MVP en Blazor RCL Compartida).
+- **Resumen:** Servicios financieros completos (`ClienteService`, `ConsumoService`, `AbonoService`, `DashboardService`, `ConfiguracionService`) con FIFO, Manual, vista previa, bloqueo de sobrepagos y anulación lógica con recálculo.
+- **Validación:** Build Release sin errores ni advertencias; 21/21 pruebas aprobadas.
+
+### [2026-12-26] — Hito 3: Interfaz de Usuario MVP (Blazor RCL Compartida)
+- **Resumen:** Se construyó la interfaz compartida mobile-first en `ClubDeudas.UI` (layout con barra inferior móvil y menú lateral en escritorio, Dashboard con KPIs y alertas de mora, Directorio de Clientes con búsqueda y chips de filtro, Detalle/Historial cronológico con notas y modal de anulación, formularios de Registro de Consumo con cálculo en vivo y Registro de Abono con vista previa FIFO/Manual) y se conectó a `ClubDeudas.Web`.
+- **Archivos clave:** `src/ClubDeudas.UI/wwwroot/css/clubdeudas.css`, `src/ClubDeudas.UI/Layout/MainLayout.razor`, `src/ClubDeudas.UI/Components/*`, `src/ClubDeudas.UI/Pages/*`, `src/ClubDeudas.Web/Components/App.razor`, `src/ClubDeudas.Web/Components/Routes.razor`, `src/ClubDeudas.Web/Program.cs`.
+- **Validación:** Build Release 0 errores/0 advertencias, 21/21 pruebas unitarias y verificación HTTP 200 en `/`, `/clientes`, `/consumos/nuevo`, `/abonos/nuevo` y CSS RCL en `ClubDeudas.Web`.
+- **Próximo objetivo:** Ejecutar Hito 4 (Auditoría, Configuración, Respaldos y Exportación PDF/CSV).

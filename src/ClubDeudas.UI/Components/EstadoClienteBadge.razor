@@ -1,0 +1,22 @@
+@switch (Estado)
+{
+    case EstadoCliente.AlDia:
+        <span class="badge badge-success">Al día</span>
+        break;
+    case EstadoCliente.Pendiente:
+        <span class="badge badge-warning">Pendiente</span>
+        break;
+    case EstadoCliente.EnMora:
+        <span class="badge badge-danger">
+            En mora@(DiasAtraso > 0 ? $" ({DiasAtraso} d)" : "")
+        </span>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public EstadoCliente Estado { get; set; }
+
+    [Parameter]
+    public int DiasAtraso { get; set; }
+}

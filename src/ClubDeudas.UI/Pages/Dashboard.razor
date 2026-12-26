@@ -1,0 +1,119 @@
+@page "/"
+@inject IDashboardService DashboardService
+@inject NavigationManager Navigation
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Panel Principal</h1>
+        <p class="page-subtitle">Resumen diario de cuentas por cobrar y cobros del club</p>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" @onclick="CargarAsync" disabled="@_cargando">
+        ↻ Actualizar
+    </button>
+</div>
+
+@if (_cargando)
+{
+    <div class="card empty-state">Cargando indicadores...</div>
+}
+else if (_resumen is not null)
+{
+    <div class="quick-actions-grid">
+        <a href="/consumos/nuevo" class="btn btn-primary">+ Registrar Consumo</a>
+        <a href="/abonos/nuevo" class="btn btn-success">+ Registrar Abono</a>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card kpi-highlight">
+            <div class="kpi-label">Total por Cobrar</div>
+            <div class="kpi-value @(_resumen.TotalPorCobrar > 0 ? "amount-danger" : "amount-success")">
+                @_resumen.MonedaSimbolo@_resumen.TotalPorCobrar.ToString("N2", CultureInfo.InvariantCulture)
+            </div>
+            <div class="kpi-meta">
+                @_resumen.ClientesConDeuda cliente(s) con deuda de @_resumen.TotalClientesActivos activos
+            </div>
+        </div>
+
+        <div class="kpi-card kpi-success">
+            <div class="kpi-label">Cobrado Hoy</div>
+            <div class="kpi-value amount-success">
+                @_resumen.MonedaSimbolo@_resumen.CobradoHoy.ToString("N2", CultureInfo.InvariantCulture)
+            </div>
+            <div class="kpi-meta">Abonos registrados el día de hoy</div>
+        </div>
+
+        <div class="kpi-card kpi-primary">
+            <div class="kpi-label">Cobrado este Mes</div>
+            <div class="kpi-value">
+                @_resumen.MonedaSimbolo@_resumen.CobradoMes.ToString("N2", CultureInfo.InvariantCulture)
+            </div>
+            <div class="kpi-meta">Ingresos acumulados del mes actual</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="page-header" style="margin-bottom: 12px;">
+            <div>
+                <h2 style="margin: 0; font-size: 1.08rem; font-weight: 800;">
+                    ⚠️ Alertas en Mora (@_resumen.ClientesEnMora)
+                </h2>
+                <p class="page-subtitle">
+                    Clientes con consumos pendientes de más de @_resumen.DiasUmbralMora días
+                </p>
+            </div>
+            <a href="/clientes" class="btn btn-outline btn-sm">Ver todos los clientes</a>
+        </div>
+
+        @if (_resumen.AlertasEnMora.Count == 0)
+        {
+            <div class="empty-state">
+                <div style="font-size: 1.6rem;">🎉</div>
+                <div style="font-weight: 700; margin-top: 6px;">Sin clientes en mora</div>
+                <p class="page-subtitle">Todos los saldos pendientes están dentro del umbral de @_resumen.DiasUmbralMora días.</p>
+            </div>
+        }
+        else
+        {
+            <div class="list-stack">
+                @foreach (var alerta in _resumen.AlertasEnMora)
+                {
+                    <a href="/clientes/@alerta.ClienteId" class="client-card client-card-mora">
+                        <div>
+                            <div class="client-name">@alerta.NombreCompleto</div>
+                            <div class="client-meta">
+                                @if (!string.IsNullOrWhiteSpace(alerta.Telefono))
+                                {
+                                    <span>📞 @alerta.Telefono · </span>
+                                }
+                                <span>Deuda desde @alerta.ConsumoMasAntiguoFecha.ToString("dd/MM/yyyy")</span>
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div class="amount-lg amount-danger">
+                                @_resumen.MonedaSimbolo@alerta.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                            </div>
+                            <span class="badge badge-danger">@alerta.DiasAtraso días atraso</span>
+                        </div>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private DashboardResumenDto? _resumen;
+    private bool _cargando = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true;
+        _resumen = await DashboardService.ObtenerResumenAsync();
+        _cargando = false;
+    }
+}

@@ -1,0 +1,392 @@
+@page "/abonos/nuevo"
+@inject IClienteService ClienteService
+@inject IAbonoService AbonoService
+@inject IConfiguracionService ConfiguracionService
+@inject NavigationManager Navigation
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Registrar Abono</h1>
+        <p class="page-subtitle">Aplica un pago automáticamente (FIFO) o distribúyelo en deudas específicas</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+<div class="card">
+    <div class="form-stack">
+        <div class="form-group">
+            <label class="form-label">Cliente con saldo pendiente *</label>
+            <select class="form-control" value="@_clienteSeleccionadoId" @onchange="OnClienteSeleccionadoAsync">
+                <option value="">-- Selecciona un cliente --</option>
+                @foreach (var c in _clientesConDeuda)
+                {
+                    <option value="@c.Id">
+                        @c.NombreCompleto — Deuda: @_moneda@c.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                    </option>
+                }
+            </select>
+        </div>
+
+        @if (_clienteDetalle is not null)
+        {
+            <div class="live-summary">
+                <span>Saldo pendiente actual de @_clienteDetalle.NombreCompleto:</span>
+                <span class="amount-danger" style="font-size: 1.2rem;">
+                    @_moneda@_clienteDetalle.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                </span>
+            </div>
+
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label">Fecha y hora del abono *</label>
+                    <input type="datetime-local" class="form-control" @bind="_fechaAbono" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Método de pago *</label>
+                    <select class="form-control" @bind="_metodoPago">
+                        <option value="@MetodoPago.Efectivo">Efectivo</option>
+                        <option value="@MetodoPago.Transferencia">Transferencia</option>
+                        <option value="@MetodoPago.Otro">Otro</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Monto del abono (@_moneda) *</label>
+                <div class="input-with-action">
+                    <input type="number"
+                           class="form-control"
+                           step="0.01"
+                           min="0.01"
+                           max="@_clienteDetalle.SaldoPendiente"
+                           value="@_montoAbono"
+                           @oninput="OnMontoChangedAsync"
+                           placeholder="0.00" />
+                    <button type="button" class="btn btn-outline" @onclick="LiquidarTodoAsync">
+                        Liquidar todo
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Modo de aplicación</label>
+                <div class="chips-row" style="margin: 4px 0 0;">
+                    <button type="button"
+                            class="chip @(_modo == ModoAplicacionAbono.FIFO ? "active" : "")"
+                            @onclick="() => CambiarModoAsync(ModoAplicacionAbono.FIFO)">
+                        Automático (Más antigua - FIFO)
+                    </button>
+                    <button type="button"
+                            class="chip @(_modo == ModoAplicacionAbono.Manual ? "active" : "")"
+                            @onclick="() => CambiarModoAsync(ModoAplicacionAbono.Manual)">
+                        Elegir deuda específica (Manual)
+                    </button>
+                </div>
+            </div>
+
+            @if (_modo == ModoAplicacionAbono.FIFO)
+            {
+                @if (_montoAbono > _clienteDetalle.SaldoPendiente)
+                {
+                    <div class="alert alert-warning">
+                        El monto ingresado (@_moneda@_montoAbono.ToString("N2", CultureInfo.InvariantCulture)) supera la deuda total del cliente (@_moneda@_clienteDetalle.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)).
+                    </div>
+                }
+                else if (_vistaPreviaFifo.Count > 0)
+                {
+                    <div>
+                        <div class="form-label" style="margin-bottom: 6px;">Vista previa de aplicación automática (FIFO)</div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Consumo</th>
+                                        <th>Saldo actual</th>
+                                        <th>Se aplicará</th>
+                                        <th>Saldo resultante</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in _vistaPreviaFifo)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@item.FechaConsumo.ToString("dd/MM/yyyy")</strong>
+                                                @if (!string.IsNullOrWhiteSpace(item.NotaConsumo))
+                                                {
+                                                    <div class="client-meta">@item.NotaConsumo</div>
+                                                }
+                                            </td>
+                                            <td>@_moneda@item.SaldoActual.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                            <td class="amount-success"><strong>-@_moneda@item.MontoAAplicar.ToString("N2", CultureInfo.InvariantCulture)</strong></td>
+                                            <td>
+                                                @if (item.SaldoResultante == 0m)
+                                                {
+                                                    <span class="badge badge-success">Pagado</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@_moneda@item.SaldoResultante.ToString("N2", CultureInfo.InvariantCulture)</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div>
+                    <div class="form-label" style="margin-bottom: 8px;">Asigna cuánto aplicar a cada deuda activa</div>
+                    <div class="list-stack">
+                        @foreach (var deuda in _clienteDetalle.DeudasActivas)
+                        {
+                            var valorActual = _montosManuales.GetValueOrDefault(deuda.Id, 0m);
+                            <div class="card" style="padding: 12px;">
+                                <div class="movement-top" style="align-items: center;">
+                                    <div>
+                                        <strong>@deuda.FechaConsumo.ToString("dd/MM/yyyy")</strong>
+                                        <span class="client-meta"> · Pendiente: @_moneda@deuda.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)</span>
+                                        @if (!string.IsNullOrWhiteSpace(deuda.Nota))
+                                        {
+                                            <div class="client-meta">📝 @deuda.Nota</div>
+                                        }
+                                    </div>
+                                    <div class="input-with-action" style="max-width: 240px;">
+                                        <input type="number"
+                                               class="form-control"
+                                               step="0.01"
+                                               min="0"
+                                               max="@deuda.SaldoPendiente"
+                                               value="@valorActual"
+                                               @oninput="(e) => ActualizarMontoManual(deuda.Id, e)" />
+                                        <button type="button"
+                                                class="btn btn-outline btn-sm"
+                                                @onclick="() => AsignarSaldoCompletoManual(deuda.Id, deuda.SaldoPendiente)">
+                                            Todo
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="live-summary" style="margin-top: 10px;">
+                        <span>Total asignado manualmente:</span>
+                        <span class="@(SumaManual == _montoAbono && SumaManual > 0 ? "amount-success" : "amount-danger")">
+                            @_moneda@SumaManual.ToString("N2", CultureInfo.InvariantCulture) / @_moneda@_montoAbono.ToString("N2", CultureInfo.InvariantCulture)
+                        </span>
+                    </div>
+                </div>
+            }
+
+            <div class="form-group">
+                <label class="form-label">Nota / Comentario (opcional)</label>
+                <textarea class="form-control"
+                          @bind="_nota"
+                          maxlength="500"
+                          placeholder="Ej. Abono semanal en efectivo o comprobante #123"></textarea>
+            </div>
+
+            <div class="actions-row" style="justify-content: flex-end;">
+                <a href="/clientes/@_clienteDetalle.Id" class="btn btn-outline">Cancelar</a>
+                <button type="button" class="btn btn-success" @onclick="GuardarAbonoAsync" disabled="@_guardando">
+                    @(_guardando ? "Registrando..." : "Guardar Abono")
+                </button>
+            </div>
+        }
+        else if (_clientesConDeuda.Count == 0)
+        {
+            <div class="empty-state">
+                No hay clientes con deuda pendiente actualmente.
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "clienteId")]
+    public Guid? ClienteId { get; set; }
+
+    private IReadOnlyList<ClienteResumenDto> _clientesConDeuda = Array.Empty<ClienteResumenDto>();
+    private ClienteDetalleDto? _clienteDetalle;
+    private IReadOnlyList<VistaPreviaAplicacionDto> _vistaPreviaFifo = Array.Empty<VistaPreviaAplicacionDto>();
+    private Dictionary<Guid, decimal> _montosManuales = new();
+
+    private string _moneda = "$";
+    private string _clienteSeleccionadoId = string.Empty;
+    private DateTime _fechaAbono = DateTime.Now;
+    private decimal _montoAbono;
+    private MetodoPago _metodoPago = MetodoPago.Efectivo;
+    private ModoAplicacionAbono _modo = ModoAplicacionAbono.FIFO;
+    private string? _nota;
+
+    private bool _guardando;
+    private string? _error;
+
+    private decimal SumaManual => Math.Round(_montosManuales.Values.Sum(), 2, MidpointRounding.AwayFromZero);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfiguracionService.ObtenerAsync();
+        _moneda = config.MonedaSimbolo;
+        _clientesConDeuda = await ClienteService.ObtenerListaAsync(new FiltroClientesRequest(Estado: FiltroEstadoCliente.ConDeuda));
+
+        if (ClienteId.HasValue && _clientesConDeuda.Any(c => c.Id == ClienteId.Value))
+        {
+            _clienteSeleccionadoId = ClienteId.Value.ToString();
+            await CargarClienteAsync(ClienteId.Value);
+        }
+    }
+
+    private async Task OnClienteSeleccionadoAsync(ChangeEventArgs e)
+    {
+        _error = null;
+        _clienteSeleccionadoId = e.Value?.ToString() ?? string.Empty;
+        _montoAbono = 0m;
+        _vistaPreviaFifo = Array.Empty<VistaPreviaAplicacionDto>();
+        _montosManuales.Clear();
+
+        if (Guid.TryParse(_clienteSeleccionadoId, out var id))
+        {
+            await CargarClienteAsync(id);
+        }
+        else
+        {
+            _clienteDetalle = null;
+        }
+    }
+
+    private async Task CargarClienteAsync(Guid id)
+    {
+        _clienteDetalle = await ClienteService.ObtenerDetalleAsync(id);
+        _montosManuales = _clienteDetalle.DeudasActivas.ToDictionary(d => d.Id, _ => 0m);
+        await ActualizarVistaPreviaAsync();
+    }
+
+    private async Task OnMontoChangedAsync(ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var val))
+        {
+            _montoAbono = val;
+        }
+        else
+        {
+            _montoAbono = 0m;
+        }
+
+        await ActualizarVistaPreviaAsync();
+    }
+
+    private async Task LiquidarTodoAsync()
+    {
+        if (_clienteDetalle is null)
+        {
+            return;
+        }
+
+        _montoAbono = _clienteDetalle.SaldoPendiente;
+
+        if (_modo == ModoAplicacionAbono.Manual)
+        {
+            foreach (var deuda in _clienteDetalle.DeudasActivas)
+            {
+                _montosManuales[deuda.Id] = deuda.SaldoPendiente;
+            }
+        }
+
+        await ActualizarVistaPreviaAsync();
+    }
+
+    private async Task CambiarModoAsync(ModoAplicacionAbono nuevoModo)
+    {
+        _modo = nuevoModo;
+        _error = null;
+        await ActualizarVistaPreviaAsync();
+    }
+
+    private async Task ActualizarVistaPreviaAsync()
+    {
+        if (_clienteDetalle is null || _modo != ModoAplicacionAbono.FIFO || _montoAbono <= 0m)
+        {
+            _vistaPreviaFifo = Array.Empty<VistaPreviaAplicacionDto>();
+            return;
+        }
+
+        _vistaPreviaFifo = await AbonoService.CalcularVistaPreviaFifoAsync(_clienteDetalle.Id, _montoAbono);
+    }
+
+    private void ActualizarMontoManual(Guid consumoId, ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var val) && val >= 0m)
+        {
+            _montosManuales[consumoId] = Math.Round(val, 2, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            _montosManuales[consumoId] = 0m;
+        }
+
+        if (_montoAbono <= 0m || SumaManual > 0m)
+        {
+            _montoAbono = SumaManual;
+        }
+    }
+
+    private void AsignarSaldoCompletoManual(Guid consumoId, decimal saldo)
+    {
+        _montosManuales[consumoId] = saldo;
+        _montoAbono = SumaManual;
+    }
+
+    private async Task GuardarAbonoAsync()
+    {
+        if (_clienteDetalle is null)
+        {
+            _error = "Debe seleccionar un cliente.";
+            return;
+        }
+
+        _error = null;
+        _guardando = true;
+
+        try
+        {
+            IReadOnlyList<AplicacionManualItem>? manuales = null;
+            if (_modo == ModoAplicacionAbono.Manual)
+            {
+                manuales = _montosManuales
+                    .Where(kv => kv.Value > 0m)
+                    .Select(kv => new AplicacionManualItem(kv.Key, kv.Value))
+                    .ToList();
+            }
+
+            await AbonoService.RegistrarAsync(new RegistrarAbonoRequest(
+                _clienteDetalle.Id,
+                _fechaAbono,
+                _montoAbono,
+                _metodoPago,
+                _modo,
+                _nota,
+                manuales));
+
+            Navigation.NavigateTo($"/clientes/{_clienteDetalle.Id}");
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}
