@@ -23,6 +23,14 @@ public interface IClienteService
     Task DesactivarAsync(
         Guid clienteId,
         CancellationToken cancellationToken = default);
+
+    Task ReactivarAsync(
+        Guid clienteId,
+        CancellationToken cancellationToken = default);
+
+    Task EliminarDefinitivamenteAsync(
+        Guid clienteId,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IConsumoService
