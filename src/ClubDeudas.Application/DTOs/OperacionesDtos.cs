@@ -5,6 +5,10 @@ public sealed record ArchivoExportadoDto(
     string ContentType,
     byte[] Contenido);
 
+public sealed record ResultadoDescargaArchivoDto(
+    string MensajeUsuario,
+    string? RutaGuardada = null);
+
 public sealed record FiltroAuditoriaRequest(
     string? Entidad = null,
     string? Accion = null,

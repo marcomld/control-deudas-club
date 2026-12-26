@@ -1,6 +1,8 @@
 using ClubDeudas.Application;
+using ClubDeudas.Application.Interfaces;
 using ClubDeudas.Infrastructure;
 using ClubDeudas.Web.Components;
+using ClubDeudas.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +11,7 @@ var dbPath = builder.Configuration.GetConnectionString("DefaultConnection")
 
 builder.Services.AddClubDeudasApplication();
 builder.Services.AddClubDeudasInfrastructure(dbPath);
+builder.Services.AddScoped<IDescargaArchivoService, WebDescargaArchivoService>();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
