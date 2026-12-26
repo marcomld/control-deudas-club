@@ -1,0 +1,63 @@
+@if (Visible)
+{
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3 class="modal-title">Anular @TipoMovimiento</h3>
+            <p class="page-subtitle" style="margin-bottom: 12px;">
+                Esta acción no elimina el registro; quedará marcado como <strong>Anulado</strong> y registrado en la auditoría.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(ErrorMensaje))
+            {
+                <div class="alert alert-danger">@ErrorMensaje</div>
+            }
+
+            <div class="form-group" style="margin-bottom: 14px;">
+                <label class="form-label">Motivo de anulación (obligatorio)</label>
+                <textarea class="form-control"
+                          @bind="_motivo"
+                          maxlength="300"
+                          placeholder="Ej. Monto digitado incorrectamente, transferencia rechazada..."></textarea>
+            </div>
+
+            <div class="actions-row" style="justify-content: flex-end;">
+                <button type="button" class="btn btn-outline" @onclick="Cancelar" disabled="@Procesando">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-danger" @onclick="Confirmar" disabled="@Procesando">
+                    @(Procesando ? "Anulando..." : "Confirmar Anulación")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string TipoMovimiento { get; set; } = "Movimiento";
+    [Parameter] public bool Procesando { get; set; }
+    [Parameter] public string? ErrorMensaje { get; set; }
+    [Parameter] public EventCallback<string> OnConfirmar { get; set; }
+    [Parameter] public EventCallback OnCancelar { get; set; }
+
+    private string _motivo = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        if (!Visible)
+        {
+            _motivo = string.Empty;
+        }
+    }
+
+    private async Task Confirmar()
+    {
+        await OnConfirmar.InvokeAsync(_motivo);
+    }
+
+    private async Task Cancelar()
+    {
+        _motivo = string.Empty;
+        await OnCancelar.InvokeAsync();
+    }
+}

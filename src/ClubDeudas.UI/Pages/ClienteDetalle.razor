@@ -1,0 +1,415 @@
+@page "/clientes/{ClienteId:guid}"
+@inject IClienteService ClienteService
+@inject IConsumoService ConsumoService
+@inject IAbonoService AbonoService
+@inject IConfiguracionService ConfiguracionService
+@inject NavigationManager Navigation
+
+<div style="margin-bottom: 12px;">
+    <a href="/clientes" class="btn btn-outline btn-sm">← Volver a Clientes</a>
+</div>
+
+@if (_cargando)
+{
+    <div class="card empty-state">Cargando estado de cuenta...</div>
+}
+else if (_errorCarga is not null)
+{
+    <div class="alert alert-danger">@_errorCarga</div>
+}
+else if (_detalle is not null)
+{
+    <div class="card" style="margin-bottom: 14px;">
+        <div class="page-header" style="margin-bottom: 10px;">
+            <div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <h1 class="page-title">@_detalle.NombreCompleto</h1>
+                    <EstadoClienteBadge Estado="@_detalle.Estado" DiasAtraso="@_detalle.DiasAtrasoMaximo" />
+                </div>
+                <div class="client-meta" style="margin-top: 6px;">
+                    @if (!string.IsNullOrWhiteSpace(_detalle.Telefono))
+                    {
+                        <span>📞 @_detalle.Telefono</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_detalle.Notas))
+                    {
+                        <span> · 📝 @_detalle.Notas</span>
+                    }
+                </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" @onclick="AbrirModalEditar">
+                ✏️ Editar cliente
+            </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;">
+            <div>
+                <div class="kpi-label">Saldo Pendiente Total</div>
+                <div class="kpi-value @(_detalle.SaldoPendiente > 0 ? "amount-danger" : "amount-success")">
+                    @_moneda@_detalle.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                </div>
+            </div>
+
+            <div class="actions-row">
+                <a href="/consumos/nuevo?clienteId=@_detalle.Id" class="btn btn-primary">+ Consumo</a>
+                @if (_detalle.SaldoPendiente > 0m)
+                {
+                    <a href="/abonos/nuevo?clienteId=@_detalle.Id" class="btn btn-success">+ Abono</a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-success" disabled>+ Abono (Al día)</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_mensaje))
+    {
+        <div class="alert alert-success">@_mensaje</div>
+    }
+
+    <div class="tabs">
+        <button type="button"
+                class="tab-btn @(_tabActual == "deudas" ? "active" : "")"
+                @onclick='() => _tabActual = "deudas"'>
+            Deudas Activas (@_detalle.DeudasActivas.Count)
+        </button>
+        <button type="button"
+                class="tab-btn @(_tabActual == "historial" ? "active" : "")"
+                @onclick='() => _tabActual = "historial"'>
+            Historial Completo (@_detalle.HistorialMovimientos.Count)
+        </button>
+    </div>
+
+    @if (_tabActual == "deudas")
+    {
+        @if (_detalle.DeudasActivas.Count == 0)
+        {
+            <div class="card empty-state">
+                <div style="font-size: 1.5rem;">✅</div>
+                <div style="font-weight: 700; margin-top: 6px;">Sin deudas activas</div>
+                <p class="page-subtitle">Este cliente está completamente al día.</p>
+            </div>
+        }
+        else
+        {
+            <div class="list-stack">
+                @foreach (var deuda in _detalle.DeudasActivas)
+                {
+                    <div class="movement-card consumo">
+                        <div class="movement-top">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <strong>Consumo del @deuda.FechaConsumo.ToString("dd/MM/yyyy HH:mm")</strong>
+                                    <EstadoConsumoBadge Estado="@deuda.Estado" />
+                                    @if (deuda.DiasAntiguedad > 0)
+                                    {
+                                        <span class="badge badge-neutral">Hace @deuda.DiasAntiguedad d</span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(deuda.Nota))
+                                {
+                                    <div class="client-meta" style="margin-top: 6px;">📝 @deuda.Nota</div>
+                                }
+                                <div class="client-meta" style="margin-top: 4px;">
+                                    Valor original: @_moneda@deuda.MontoTotal.ToString("N2", CultureInfo.InvariantCulture)
+                                </div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div class="kpi-label">Restante</div>
+                                <div class="amount-lg amount-danger">
+                                    @_moneda@deuda.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        @if (_detalle.HistorialMovimientos.Count == 0)
+        {
+            <div class="card empty-state">Aún no hay consumos ni abonos registrados para este cliente.</div>
+        }
+        else
+        {
+            <div class="list-stack">
+                @foreach (var mov in _detalle.HistorialMovimientos)
+                {
+                    var claseTipo = mov.Anulado ? "anulado" : (mov.Tipo == "Abono" ? "abono" : "consumo");
+                    <div class="movement-card @claseTipo">
+                        <div class="movement-top">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <strong>@(mov.Tipo == "Abono" ? "💵 Abono" : "🥤 Consumo")</strong>
+                                    <span class="client-meta">@mov.Fecha.ToString("dd/MM/yyyy HH:mm")</span>
+
+                                    @if (mov.Anulado)
+                                    {
+                                        <span class="badge badge-neutral">ANULADO</span>
+                                    }
+                                    else if (mov.EstadoConsumo.HasValue)
+                                    {
+                                        <EstadoConsumoBadge Estado="@mov.EstadoConsumo.Value" />
+                                    }
+
+                                    @if (mov.MetodoPago.HasValue)
+                                    {
+                                        <span class="badge badge-neutral">@mov.MetodoPago</span>
+                                    }
+
+                                    @if (mov.ModoAplicacion.HasValue)
+                                    {
+                                        <span class="badge badge-neutral">@mov.ModoAplicacion</span>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(mov.Nota))
+                                {
+                                    <div class="client-meta" style="margin-top: 6px;">📝 @mov.Nota</div>
+                                }
+
+                                @if (mov.Anulado && !string.IsNullOrWhiteSpace(mov.MotivoAnulacion))
+                                {
+                                    <div class="client-meta" style="margin-top: 6px; color: var(--danger);">
+                                        Motivo anulación: @mov.MotivoAnulacion
+                                    </div>
+                                }
+                            </div>
+
+                            <div style="text-align: right;">
+                                <div class="amount-lg @(mov.Anulado ? "" : (mov.Tipo == "Abono" ? "amount-success" : "amount-danger"))">
+                                    @(mov.Tipo == "Abono" ? "-" : "+")@_moneda@mov.Monto.ToString("N2", CultureInfo.InvariantCulture)
+                                </div>
+                                @if (mov.Tipo == "Consumo" && !mov.Anulado && mov.SaldoPendiente.HasValue)
+                                {
+                                    <div class="client-meta">
+                                        Saldo: @_moneda@mov.SaldoPendiente.Value.ToString("N2", CultureInfo.InvariantCulture)
+                                    </div>
+                                }
+                                @if (!mov.Anulado)
+                                {
+                                    <button type="button"
+                                            class="btn btn-outline btn-sm"
+                                            style="margin-top: 8px; color: var(--danger);"
+                                            @onclick="() => AbrirModalAnulacion(mov)">
+                                        Anular
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        @if (mov.Tipo == "Abono" && mov.DetallesAplicacion.Count > 0)
+                        {
+                            <div class="aplicaciones-box">
+                                <strong>Aplicado a:</strong>
+                                <ul>
+                                    @foreach (var app in mov.DetallesAplicacion)
+                                    {
+                                        <li>
+                                            Consumo del @app.FechaConsumo.ToString("dd/MM/yyyy")
+                                            @if (!string.IsNullOrWhiteSpace(app.NotaConsumo))
+                                            {
+                                                <span>(@app.NotaConsumo)</span>
+                                            }
+                                            : <strong>@_moneda@app.MontoAplicado.ToString("N2", CultureInfo.InvariantCulture)</strong>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+}
+
+<ModalAnulacion Visible="@_mostrarModalAnular"
+                TipoMovimiento="@(_movimientoAAnular?.Tipo ?? "Movimiento")"
+                Procesando="@_procesandoAnulacion"
+                ErrorMensaje="@_errorAnulacion"
+                OnConfirmar="ConfirmarAnulacionAsync"
+                OnCancelar="CerrarModalAnulacion" />
+
+@if (_mostrarModalEditar && _detalle is not null)
+{
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3 class="modal-title">Editar Cliente</h3>
+
+            @if (!string.IsNullOrWhiteSpace(_errorEditar))
+            {
+                <div class="alert alert-danger">@_errorEditar</div>
+            }
+
+            <div class="form-stack">
+                <div class="form-group">
+                    <label class="form-label">Nombre completo *</label>
+                    <input type="text" class="form-control" @bind="_editNombre" maxlength="150" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Teléfono / WhatsApp</label>
+                    <input type="tel" class="form-control" @bind="_editTelefono" maxlength="25" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notas generales</label>
+                    <textarea class="form-control" @bind="_editNotas" maxlength="500"></textarea>
+                </div>
+
+                <div class="actions-row" style="justify-content: flex-end;">
+                    <button type="button" class="btn btn-outline" @onclick="() => _mostrarModalEditar = false">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarEdicionClienteAsync">
+                        Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid ClienteId { get; set; }
+
+    private ClienteDetalleDto? _detalle;
+    private string _moneda = "$";
+    private string _tabActual = "deudas";
+    private bool _cargando = true;
+    private string? _errorCarga;
+    private string? _mensaje;
+
+    private bool _mostrarModalAnular;
+    private bool _procesandoAnulacion;
+    private string? _errorAnulacion;
+    private MovimientoHistorialDto? _movimientoAAnular;
+
+    private bool _mostrarModalEditar;
+    private string _editNombre = string.Empty;
+    private string? _editTelefono;
+    private string? _editNotas;
+    private string? _errorEditar;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var config = await ConfiguracionService.ObtenerAsync();
+        _moneda = config.MonedaSimbolo;
+        await CargarDetalleAsync();
+    }
+
+    private async Task CargarDetalleAsync()
+    {
+        _cargando = true;
+        _errorCarga = null;
+
+        try
+        {
+            _detalle = await ClienteService.ObtenerDetalleAsync(ClienteId);
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorCarga = ex.Message;
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private void AbrirModalAnulacion(MovimientoHistorialDto mov)
+    {
+        _movimientoAAnular = mov;
+        _errorAnulacion = null;
+        _mostrarModalAnular = true;
+    }
+
+    private void CerrarModalAnulacion()
+    {
+        _mostrarModalAnular = false;
+        _movimientoAAnular = null;
+        _errorAnulacion = null;
+    }
+
+    private async Task ConfirmarAnulacionAsync(string motivo)
+    {
+        if (_movimientoAAnular is null)
+        {
+            return;
+        }
+
+        _procesandoAnulacion = true;
+        _errorAnulacion = null;
+
+        try
+        {
+            if (_movimientoAAnular.Tipo == "Consumo")
+            {
+                await ConsumoService.AnularAsync(new AnularMovimientoRequest(_movimientoAAnular.Id, motivo));
+            }
+            else
+            {
+                await AbonoService.AnularAsync(new AnularMovimientoRequest(_movimientoAAnular.Id, motivo));
+            }
+
+            _mensaje = $"{_movimientoAAnular.Tipo} anulado correctamente. Los saldos han sido recalculados.";
+            CerrarModalAnulacion();
+            await CargarDetalleAsync();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorAnulacion = ex.Message;
+        }
+        finally
+        {
+            _procesandoAnulacion = false;
+        }
+    }
+
+    private void AbrirModalEditar()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _editNombre = _detalle.NombreCompleto;
+        _editTelefono = _detalle.Telefono;
+        _editNotas = _detalle.Notas;
+        _errorEditar = null;
+        _mostrarModalEditar = true;
+    }
+
+    private async Task GuardarEdicionClienteAsync()
+    {
+        if (_detalle is null)
+        {
+            return;
+        }
+
+        _errorEditar = null;
+
+        try
+        {
+            await ClienteService.ActualizarAsync(new ActualizarClienteRequest(
+                _detalle.Id,
+                _editNombre,
+                _editTelefono,
+                _editNotas,
+                _detalle.Activo));
+
+            _mostrarModalEditar = false;
+            _mensaje = "Datos del cliente actualizados.";
+            await CargarDetalleAsync();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorEditar = ex.Message;
+        }
+    }
+}

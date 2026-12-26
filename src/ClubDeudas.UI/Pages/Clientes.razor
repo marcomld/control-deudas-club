@@ -1,0 +1,221 @@
+@page "/clientes"
+@inject IClienteService ClienteService
+@inject IConfiguracionService ConfiguracionService
+@inject NavigationManager Navigation
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Directorio de Clientes</h1>
+        <p class="page-subtitle">Busca por nombre o teléfono y filtra por estado de pago</p>
+    </div>
+    <button type="button" class="btn btn-primary" @onclick="AbrirModalNuevo">
+        + Nuevo Cliente
+    </button>
+</div>
+
+<div class="card" style="margin-bottom: 14px;">
+    <input type="search"
+           class="form-control"
+           placeholder="Buscar cliente por nombre o teléfono..."
+           value="@_busqueda"
+           @oninput="OnBusquedaChanged" />
+
+    <div class="chips-row" style="margin-bottom: 0;">
+        <button type="button"
+                class="chip @(_filtroEstado == FiltroEstadoCliente.Todos ? "active" : "")"
+                @onclick="() => CambiarFiltroAsync(FiltroEstadoCliente.Todos)">
+            Todos
+        </button>
+        <button type="button"
+                class="chip @(_filtroEstado == FiltroEstadoCliente.ConDeuda ? "active" : "")"
+                @onclick="() => CambiarFiltroAsync(FiltroEstadoCliente.ConDeuda)">
+            Con deuda
+        </button>
+        <button type="button"
+                class="chip @(_filtroEstado == FiltroEstadoCliente.EnMora ? "active" : "")"
+                @onclick="() => CambiarFiltroAsync(FiltroEstadoCliente.EnMora)">
+            En mora
+        </button>
+        <button type="button"
+                class="chip @(_filtroEstado == FiltroEstadoCliente.AlDia ? "active" : "")"
+                @onclick="() => CambiarFiltroAsync(FiltroEstadoCliente.AlDia)">
+            Al día
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_mensajeExito))
+{
+    <div class="alert alert-success">@_mensajeExito</div>
+}
+
+@if (_cargando)
+{
+    <div class="card empty-state">Cargando clientes...</div>
+}
+else if (_clientes.Count == 0)
+{
+    <div class="card empty-state">
+        <div style="font-size: 1.5rem;">👥</div>
+        <div style="font-weight: 700; margin-top: 6px;">No se encontraron clientes</div>
+        <p class="page-subtitle">Registra un nuevo cliente o prueba cambiando los filtros de búsqueda.</p>
+    </div>
+}
+else
+{
+    <div class="list-stack">
+        @foreach (var cliente in _clientes)
+        {
+            <a href="/clientes/@cliente.Id"
+               class="client-card @(cliente.Estado == EstadoCliente.EnMora ? "client-card-mora" : "")">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="client-name">@cliente.NombreCompleto</span>
+                        <EstadoClienteBadge Estado="@cliente.Estado" DiasAtraso="@cliente.DiasAtrasoMaximo" />
+                    </div>
+                    <div class="client-meta">
+                        @if (!string.IsNullOrWhiteSpace(cliente.Telefono))
+                        {
+                            <span>📞 @cliente.Telefono</span>
+                        }
+                        @if (cliente.UltimoMovimientoFecha.HasValue)
+                        {
+                            <span> · Últ. mov.: @cliente.UltimoMovimientoFecha.Value.ToString("dd/MM/yyyy")</span>
+                        }
+                        else
+                        {
+                            <span> · Sin movimientos aún</span>
+                        }
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div class="amount-lg @(cliente.SaldoPendiente > 0 ? "amount-danger" : "amount-success")">
+                        @_moneda@cliente.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture)
+                    </div>
+                    <div class="client-meta">
+                        @(cliente.CantidadDeudasActivas > 0 ? $"{cliente.CantidadDeudasActivas} deuda(s)" : "Sin saldo")
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@if (_mostrarModal)
+{
+    <div class="modal-backdrop" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <h3 class="modal-title">Nuevo Cliente</h3>
+
+            @if (!string.IsNullOrWhiteSpace(_errorModal))
+            {
+                <div class="alert alert-danger">@_errorModal</div>
+            }
+
+            <div class="form-stack">
+                <div class="form-group">
+                    <label class="form-label">Nombre completo *</label>
+                    <input type="text" class="form-control" @bind="_nuevoNombre" maxlength="150" placeholder="Ej. María Fernanda López" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Teléfono / WhatsApp (opcional)</label>
+                    <input type="tel" class="form-control" @bind="_nuevoTelefono" maxlength="25" placeholder="Ej. 0991234567" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Notas generales (opcional)</label>
+                    <textarea class="form-control" @bind="_nuevasNotas" maxlength="500" placeholder="Preferencias, día habitual de pago..."></textarea>
+                </div>
+
+                <div class="actions-row" style="justify-content: flex-end;">
+                    <button type="button" class="btn btn-outline" @onclick="CerrarModal" disabled="@_guardando">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" @onclick="GuardarNuevoClienteAsync" disabled="@_guardando">
+                        @(_guardando ? "Guardando..." : "Guardar Cliente")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<ClienteResumenDto> _clientes = Array.Empty<ClienteResumenDto>();
+    private string _moneda = "$";
+    private string _busqueda = string.Empty;
+    private FiltroEstadoCliente _filtroEstado = FiltroEstadoCliente.Todos;
+    private bool _cargando = true;
+
+    private bool _mostrarModal;
+    private bool _guardando;
+    private string _nuevoNombre = string.Empty;
+    private string? _nuevoTelefono;
+    private string? _nuevasNotas;
+    private string? _errorModal;
+    private string? _mensajeExito;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfiguracionService.ObtenerAsync();
+        _moneda = config.MonedaSimbolo;
+        await CargarClientesAsync();
+    }
+
+    private async Task CargarClientesAsync()
+    {
+        _cargando = true;
+        _clientes = await ClienteService.ObtenerListaAsync(new FiltroClientesRequest(_busqueda, _filtroEstado));
+        _cargando = false;
+    }
+
+    private async Task OnBusquedaChanged(ChangeEventArgs e)
+    {
+        _busqueda = e.Value?.ToString() ?? string.Empty;
+        await CargarClientesAsync();
+    }
+
+    private async Task CambiarFiltroAsync(FiltroEstadoCliente nuevoEstado)
+    {
+        _filtroEstado = nuevoEstado;
+        await CargarClientesAsync();
+    }
+
+    private void AbrirModalNuevo()
+    {
+        _nuevoNombre = string.Empty;
+        _nuevoTelefono = null;
+        _nuevasNotas = null;
+        _errorModal = null;
+        _mostrarModal = true;
+    }
+
+    private void CerrarModal()
+    {
+        _mostrarModal = false;
+        _errorModal = null;
+    }
+
+    private async Task GuardarNuevoClienteAsync()
+    {
+        _errorModal = null;
+        _guardando = true;
+
+        try
+        {
+            await ClienteService.CrearAsync(new CrearClienteRequest(_nuevoNombre, _nuevoTelefono, _nuevasNotas));
+            _mostrarModal = false;
+            _mensajeExito = $"Cliente \"{_nuevoNombre.Trim()}\" registrado correctamente.";
+            await CargarClientesAsync();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _errorModal = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}

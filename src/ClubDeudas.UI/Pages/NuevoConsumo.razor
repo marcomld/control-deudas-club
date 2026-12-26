@@ -1,0 +1,210 @@
+@page "/consumos/nuevo"
+@inject IClienteService ClienteService
+@inject IConsumoService ConsumoService
+@inject IConfiguracionService ConfiguracionService
+@inject NavigationManager Navigation
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Registrar Consumo</h1>
+        <p class="page-subtitle">Registra la venta del día y opcionalmente un pago inicial en un solo paso</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert alert-danger">@_error</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(_exito))
+{
+    <div class="alert alert-success">@_exito</div>
+}
+
+<div class="card">
+    <div class="form-stack">
+        <div class="form-group">
+            <label class="form-label">Cliente *</label>
+            <input type="search"
+                   class="form-control"
+                   style="margin-bottom: 6px;"
+                   placeholder="Filtrar cliente por nombre..."
+                   @bind="_filtroCliente"
+                   @bind:event="oninput" />
+            <select class="form-control" @bind="_clienteSeleccionadoId">
+                <option value="">-- Selecciona un cliente --</option>
+                @foreach (var c in ClientesFiltrados)
+                {
+                    <option value="@c.Id">
+                        @c.NombreCompleto (Saldo actual: @_moneda@c.SaldoPendiente.ToString("N2", CultureInfo.InvariantCulture))
+                    </option>
+                }
+            </select>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label">Fecha y hora del consumo *</label>
+                <input type="datetime-local" class="form-control" @bind="_fechaConsumo" />
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Monto del consumo (@_moneda) *</label>
+                <input type="number"
+                       class="form-control"
+                       step="0.01"
+                       min="0.01"
+                       @bind="_montoTotal"
+                       @bind:event="oninput"
+                       placeholder="0.00" />
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="form-group">
+            <label class="form-label">¿Pagó algo hoy? (Abono inicial opcional)</label>
+            <div class="input-with-action">
+                <input type="number"
+                       class="form-control"
+                       step="0.01"
+                       min="0"
+                       @bind="_montoAbonoInicial"
+                       @bind:event="oninput"
+                       placeholder="0.00" />
+                <button type="button"
+                        class="btn btn-outline"
+                        @onclick="PagarTodo"
+                        disabled="@(_montoTotal <= 0m)">
+                    Pagar todo
+                </button>
+                <button type="button"
+                        class="btn btn-outline"
+                        @onclick="() => _montoAbonoInicial = 0m">
+                    $0
+                </button>
+            </div>
+        </div>
+
+        @if (_montoAbonoInicial > 0m)
+        {
+            <div class="form-group">
+                <label class="form-label">Método de pago del abono inicial</label>
+                <select class="form-control" @bind="_metodoPagoInicial">
+                    <option value="@MetodoPago.Efectivo">Efectivo</option>
+                    <option value="@MetodoPago.Transferencia">Transferencia</option>
+                    <option value="@MetodoPago.Otro">Otro</option>
+                </select>
+            </div>
+        }
+
+        <div class="live-summary">
+            <span>Saldo pendiente de este consumo:</span>
+            <span class="@(SaldoCalculado > 0 ? "amount-danger" : "amount-success")" style="font-size: 1.15rem;">
+                @if (_montoTotal > 0 && SaldoCalculado == 0m)
+                {
+                    <span>@_moneda@("0.00") (Quedará Pagado)</span>
+                }
+                else
+                {
+                    <span>@_moneda@SaldoCalculado.ToString("N2", CultureInfo.InvariantCulture)</span>
+                }
+            </span>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Nota / Comentario (opcional)</label>
+            <textarea class="form-control"
+                      @bind="_nota"
+                      maxlength="500"
+                      placeholder="Ej. Batido + té, quedó en cancelar el viernes"></textarea>
+        </div>
+
+        <div class="actions-row" style="justify-content: flex-end;">
+            <a href="/" class="btn btn-outline">Cancelar</a>
+            <button type="button" class="btn btn-primary" @onclick="GuardarConsumoAsync" disabled="@_guardando">
+                @(_guardando ? "Guardando..." : "Guardar Consumo")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "clienteId")]
+    public Guid? ClienteId { get; set; }
+
+    private IReadOnlyList<ClienteResumenDto> _clientes = Array.Empty<ClienteResumenDto>();
+    private string _moneda = "$";
+    private string _filtroCliente = string.Empty;
+    private string _clienteSeleccionadoId = string.Empty;
+    private DateTime _fechaConsumo = DateTime.Now;
+    private decimal _montoTotal;
+    private decimal _montoAbonoInicial;
+    private MetodoPago _metodoPagoInicial = MetodoPago.Efectivo;
+    private string? _nota;
+
+    private bool _guardando;
+    private string? _error;
+    private string? _exito;
+
+    private IEnumerable<ClienteResumenDto> ClientesFiltrados =>
+        string.IsNullOrWhiteSpace(_filtroCliente)
+            ? _clientes
+            : _clientes.Where(c => c.NombreCompleto.Contains(_filtroCliente.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private decimal SaldoCalculado => Math.Max(0m, Math.Round(_montoTotal - _montoAbonoInicial, 2, MidpointRounding.AwayFromZero));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfiguracionService.ObtenerAsync();
+        _moneda = config.MonedaSimbolo;
+        _clientes = await ClienteService.ObtenerListaAsync();
+
+        if (ClienteId.HasValue && _clientes.Any(c => c.Id == ClienteId.Value))
+        {
+            _clienteSeleccionadoId = ClienteId.Value.ToString();
+        }
+    }
+
+    private void PagarTodo()
+    {
+        if (_montoTotal > 0m)
+        {
+            _montoAbonoInicial = _montoTotal;
+        }
+    }
+
+    private async Task GuardarConsumoAsync()
+    {
+        _error = null;
+        _exito = null;
+
+        if (!Guid.TryParse(_clienteSeleccionadoId, out var clienteGuid))
+        {
+            _error = "Debe seleccionar un cliente.";
+            return;
+        }
+
+        _guardando = true;
+        try
+        {
+            var resultado = await ConsumoService.RegistrarAsync(new RegistrarConsumoRequest(
+                clienteGuid,
+                _fechaConsumo,
+                _montoTotal,
+                _montoAbonoInicial,
+                _metodoPagoInicial,
+                _nota));
+
+            Navigation.NavigateTo($"/clientes/{clienteGuid}");
+        }
+        catch (ReglaNegocioException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _guardando = false;
+        }
+    }
+}
